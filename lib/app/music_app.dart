@@ -13,6 +13,8 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:audio_service/audio_service.dart' show AudioServiceRepeatMode;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent, ScrollDirection;
 
@@ -88,6 +90,7 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
   int page = 0;
   bool hideNavigation = false;
   int view = 0;
+  double _librarySwipeDistance = 0;
   bool sortPlaylistsByCount = false;
   bool playlistsAscending = true;
   String query = '';
@@ -625,17 +628,21 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
     );
   }
 
+  void selectLibraryView(int value) {
+    setState(() {
+      _navigationTimer?.cancel();
+      hideNavigation = false;
+      view = value;
+      group = null;
+    });
+  }
+
   Widget libraryViewSelector() => PopupMenuButton<int>(
     tooltip: 'Vista de biblioteca',
     borderRadius: BorderRadius.circular(24),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     color: Theme.of(context).colorScheme.surfaceContainerHigh,
-    onSelected: (value) => setState(() {
-      _navigationTimer?.cancel();
-      hideNavigation = false;
-      view = value;
-      group = null;
-    }),
+    onSelected: selectLibraryView,
     itemBuilder: (_) => [
       for (final (index, name) in libraryViews.indexed)
         PopupMenuItem(
@@ -845,7 +852,28 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
       );
     }
     final filtered = library.tracks.where(matchesSearch).toList();
-    return view == 0 ? trackList(filtered) : groupedTracks(filtered);
+    final content = view == 0 ? trackList(filtered) : groupedTracks(filtered);
+    if (group != null) return content;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      dragStartBehavior: DragStartBehavior.down,
+      onHorizontalDragStart: (_) => _librarySwipeDistance = 0,
+      onHorizontalDragUpdate: (event) =>
+          _librarySwipeDistance += event.delta.dx,
+      onHorizontalDragEnd: (event) {
+        final velocity = event.primaryVelocity ?? 0;
+        if (_librarySwipeDistance.abs() < 64 && velocity.abs() < 650) return;
+        final direction = _librarySwipeDistance.abs() >= 64
+            ? _librarySwipeDistance
+            : velocity;
+        final target = view + (direction < 0 ? 1 : -1);
+        if (target >= 0 && target < libraryViews.length) {
+          selectLibraryView(target);
+        }
+      },
+      child: content,
+    );
   }
 
   Future<void> addAlbumToPlaylist(List<Track> album) async {
@@ -1744,309 +1772,374 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
     if (success) await audio.removeTrack(track.id);
   }
 
-  Future<void> showPlaybackDiagnostics() =>
-      showDiagnostics(context, audio, widget.notifications);
-
-  Widget settingsSection(String title, IconData icon, List<Widget> children) =>
-      Card(
-        margin: const EdgeInsets.only(bottom: 16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ...children,
-            ],
-          ),
-        ),
-      );
-
   Widget settingsView() => ListView(
-    padding: const EdgeInsets.all(24),
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
     children: [
-      Text('A tu manera', style: Theme.of(context).textTheme.headlineMedium),
-      const SizedBox(height: 8),
-      const Text('Tu biblioteca, tu sonido, tu espacio.'),
-      const SizedBox(height: 24),
-      settingsSection('Apariencia', Icons.palette_outlined, [
-        ListTile(
-          leading: const ThemeIcon('themes', Icons.palette_outlined),
-          title: const Text('Temas'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(
-              builder: (_) => Scaffold(
-                appBar: AppBar(title: const Text('Temas')),
-                body: SafeArea(child: ThemeLibraryView(themes: library.themes)),
-              ),
-            ),
-          ),
-        ),
-        SwitchListTile(
-          key: const ValueKey('artist-photo-consent'),
-          title: const Text('Fotos de artistas'),
-          subtitle: const Text(
-            'Al activar, se consultan el nombre y una canción en Deezer; Wikimedia sirve de respaldo por nombre. Las fotos se guardan en este dispositivo.',
-          ),
-          value: library.artistPhotosEnabled,
-          onChanged: library.setArtistPhotosEnabled,
-        ),
-        ListTile(
-          title: const Text('Vista de listas'),
-          trailing: DropdownButton<bool>(
-            value: library.playlistGrid,
-            onChanged: (value) {
-              if (value != null) library.setPlaylistGrid(value);
-            },
-            items: const [
-              DropdownMenuItem(value: false, child: Text('Lista')),
-              DropdownMenuItem(value: true, child: Text('Tarjetas')),
-            ],
-          ),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.dark_mode_outlined),
-          title: const Text('Tema oscuro'),
-
-          value: library.dark,
-          onChanged: library.setDark,
-        ),
-      ]),
-      settingsSection('Reproducción', Icons.headphones_outlined, [
-        SwitchListTile(
-          title: const Text('Reproducción sin pausas'),
-          subtitle: const Text('Se aplica en transiciones sin fundido.'),
-          value: audio.gapless,
-          onChanged: (value) =>
-              setState(() => unawaited(audio.setGapless(value))),
-        ),
-        ListTile(
-          title: const Text('Normalización de volumen'),
-          subtitle: const Text('ReplayGain'),
-          trailing: DropdownButton<ReplayGainMode>(
-            value: audio.replayGainMode,
-            items: const [
-              DropdownMenuItem(
-                value: ReplayGainMode.off,
-                child: Text('Desactivada'),
-              ),
-              DropdownMenuItem(
-                value: ReplayGainMode.track,
-                child: Text('Por canción'),
-              ),
-              DropdownMenuItem(
-                value: ReplayGainMode.album,
-                child: Text('Por álbum'),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                setState(() => unawaited(audio.setReplayGain(value)));
-              }
-            },
-          ),
-        ),
-        SwitchListTile(
-          title: const Text('Fundido entre canciones'),
-          subtitle: const Text(
-            'Mezcla las pistas cuando avanzan automáticamente.',
-          ),
-          value: audio.crossfadeSeconds > 0,
-          onChanged: (enabled) {
-            setState(() => unawaited(audio.setCrossfade(enabled: enabled)));
-          },
-        ),
-        if (audio.crossfadeSeconds > 0)
-          ListTile(
-            title: Text('Duración: ${audio.crossfadeLength} s'),
-            subtitle: Slider(
-              min: 1,
-              max: 12,
-              divisions: 11,
-              value: audio.crossfadeLength.toDouble(),
-              label: '${audio.crossfadeLength} s',
-              onChanged: (value) {
-                setState(
-                  () => unawaited(
-                    audio.setCrossfade(enabled: true, seconds: value.round()),
-                  ),
-                );
-              },
-            ),
-          ),
-      ]),
-      if (Platform.isWindows)
-        SwitchListTile(
-          title: const Text('Seguir reproduciendo al cerrar la ventana'),
-          subtitle: const Text(
-            'Se mantiene en la bandeja. Usa Salir en el icono para cerrar completamente.',
-          ),
-          value: library.closeToTray,
-          onChanged: library.setCloseToTray,
-        ),
-      if (widget.notifications != null)
-        settingsSection(
+      settingsDestination(
+        'Apariencia',
+        Icons.palette_outlined,
+        'Temas, modo oscuro y vista de listas',
+        appearanceSettings,
+      ),
+      settingsDestination(
+        'Reproducción',
+        Icons.headphones_outlined,
+        'Repetición, fundido y normalización',
+        playbackSettings,
+      ),
+      settingsDestination(
+        'Biblioteca',
+        Icons.library_music_outlined,
+        'Carpeta de música y permisos',
+        librarySettings,
+      ),
+      if (Platform.isWindows || widget.notifications != null)
+        settingsDestination(
           'Reproducción en segundo plano',
-          Icons.headphones_outlined,
-          [
-            ListenableBuilder(
-              listenable: widget.notifications!,
-              builder: (context, _) => LayoutBuilder(
-                builder: (context, bounds) {
-                  var buttonHeight = 48.0;
-                  for (final label in [
-                    'Solicitar permiso',
-                    'Abrir ajustes de notificaciones',
-                    'Revisar restricciones de batería',
-                    'Diagnóstico multimedia',
-                  ]) {
-                    final painter = TextPainter(
-                      text: TextSpan(
-                        text: label,
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                      textDirection: Directionality.of(context),
-                      textScaler: MediaQuery.textScalerOf(context),
-                    )..layout(maxWidth: max(1, bounds.maxWidth - 80));
-                    buttonHeight = max(buttonHeight, painter.height + 24);
-                    painter.dispose();
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ListTile(
-                        title: const Text('Notificaciones de reproducción'),
-                        subtitle: Text(
-                          widget.notifications!.enabled == true
-                              ? 'Permiso concedido. Los controles dependen también del servicio multimedia.'
-                              : 'Android no permite notificaciones. Revisa sus ajustes.',
-                        ),
-                      ),
-                      SizedBox(
-                        height: buttonHeight,
-                        child: FilledButton.tonalIcon(
-                          onPressed: () => widget.notifications!.request(),
-                          icon: const Icon(Icons.notifications_active_outlined),
-                          label: const Text('Solicitar permiso'),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: buttonHeight,
-                        child: OutlinedButton.icon(
-                          onPressed: widget.notifications!.openSettings,
-                          icon: const Icon(Icons.notifications_outlined),
-                          label: const Text('Abrir ajustes de notificaciones'),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: buttonHeight,
-                        child: OutlinedButton.icon(
-                          onPressed: () =>
-                              widget.notifications!.openBatterySettings(),
-                          icon: const Icon(Icons.battery_saver_outlined),
-                          label: const Text('Revisar restricciones de batería'),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: buttonHeight,
-                        child: OutlinedButton.icon(
-                          onPressed: showPlaybackDiagnostics,
-                          icon: const Icon(Icons.monitor_heart_outlined),
-                          label: const Text('Diagnóstico multimedia'),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
+          Icons.play_circle_outline,
+          'Controles del sistema',
+          backgroundSettings,
         ),
       if (Platform.isAndroid)
-        settingsSection('Pantalla de inicio', Icons.widgets_outlined, [
-          const Text(
-            'Carátula, anterior, reproducir/pausar y siguiente sin abrir la app.',
+        settingsDestination(
+          'Pantalla de inicio',
+          Icons.widgets_outlined,
+          'Widget de reproducción',
+          homeWidgetSettings,
+        ),
+      settingsDestination(
+        'Acerca de RP Music',
+        Icons.info_outline,
+        widget.updates == null
+            ? 'Versión de la app'
+            : 'Versión y actualizaciones',
+        (_, _) => [
+          const ListTile(
+            title: Text('RP Music · $appVersion'),
+            subtitle: Text('Beta'),
           ),
-          const SizedBox(height: 12),
-          FilledButton.tonalIcon(
-            onPressed: () async {
-              var offered = false;
-              try {
-                offered = await HomeWidget.pin();
-              } catch (_) {}
-              if (!mounted) return;
-              if (!offered) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Mantén pulsada la pantalla de inicio → Widgets → RP Music.',
-                    ),
-                  ),
-                );
-              }
-            },
-            icon: const Icon(Icons.add_to_home_screen),
-            label: const Text('Añadir widget'),
-          ),
-        ]),
-      settingsSection('Biblioteca', Icons.library_music_outlined, [
-        ListTile(
-          leading: const ThemeIcon('folder', Icons.folder_open),
-          title: const Text('Carpeta de música'),
-          subtitle: Text(library.root ?? 'Sin seleccionar'),
-        ),
-        FilledButton.tonalIcon(
-          onPressed: library.scanning || library.choosing || library.deleting
-              ? null
-              : library.chooseRoot,
-          icon: const ThemeIcon('folder', Icons.folder_open),
-          label: const Text('Cambiar carpeta'),
-        ),
-        if (Platform.isAndroid)
-          OutlinedButton.icon(
-            onPressed:
-                library.root == null ||
-                    library.choosing ||
-                    library.scanning ||
-                    library.deleting
-                ? null
-                : library.requestWriteAccess,
-            icon: const Icon(Icons.folder_shared_outlined),
-            label: const Text('Permitir eliminar archivos'),
-          ),
-        const ListTile(
-          leading: Icon(Icons.offline_bolt_outlined),
-          title: Text('Local y sin cuenta'),
-          subtitle: Text('Tu biblioteca permanece en este dispositivo.'),
-        ),
-      ]),
-      if (widget.updates != null)
-        UpdateSettings(
-          updates: widget.updates!,
-          beforeInstall: audio.saveSession,
-        ),
-      const ListTile(
-        title: Text('RP Music · $appVersion'),
-        subtitle: Text('Beta'),
+          if (widget.updates case final updates?)
+            UpdateSettings(updates: updates, beforeInstall: audio.saveSession),
+        ],
       ),
     ],
   );
+
+  Widget settingsDestination(
+    String title,
+    IconData icon,
+    String subtitle,
+    List<Widget> Function(BuildContext, StateSetter) controls,
+  ) => Card(
+    margin: const EdgeInsets.only(bottom: 8),
+    clipBehavior: Clip.antiAlias,
+    child: ListTile(
+      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: Text(title)),
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: ListenableBuilder(
+                    listenable: library,
+                    builder: (_, _) => StatefulBuilder(
+                      builder: (context, redraw) => ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                        children: controls(context, redraw),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  List<Widget> appearanceSettings(BuildContext context, StateSetter redraw) => [
+    ListTile(
+      leading: const ThemeIcon('themes', Icons.palette_outlined),
+      title: const Text('Temas'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: const Text('Temas')),
+            body: SafeArea(child: ThemeLibraryView(themes: library.themes)),
+          ),
+        ),
+      ),
+    ),
+    SwitchListTile(
+      key: const ValueKey('artist-photo-consent'),
+      title: const Text('Fotos de artistas'),
+      subtitle: const Text(
+        'Al activar, se consultan el nombre y una canción en Deezer; Wikimedia sirve de respaldo por nombre. Las fotos se guardan en este dispositivo.',
+      ),
+      value: library.artistPhotosEnabled,
+      onChanged: library.setArtistPhotosEnabled,
+    ),
+    ListTile(
+      title: const Text('Vista de listas'),
+      trailing: DropdownButton<bool>(
+        value: library.playlistGrid,
+        onChanged: (value) {
+          if (value != null) library.setPlaylistGrid(value);
+        },
+        items: const [
+          DropdownMenuItem(value: false, child: Text('Lista')),
+          DropdownMenuItem(value: true, child: Text('Tarjetas')),
+        ],
+      ),
+    ),
+    SwitchListTile(
+      secondary: const Icon(Icons.dark_mode_outlined),
+      title: const Text('Tema oscuro'),
+
+      value: library.dark,
+      onChanged: library.setDark,
+    ),
+  ];
+
+  List<Widget> playbackSettings(BuildContext context, StateSetter redraw) => [
+    ListTile(
+      title: const Text('Repetición'),
+      trailing: DropdownButton<AudioServiceRepeatMode>(
+        value: audio.repeatMode,
+        items: const [
+          DropdownMenuItem(
+            value: AudioServiceRepeatMode.none,
+            child: Text('Desactivada'),
+          ),
+          DropdownMenuItem(
+            value: AudioServiceRepeatMode.all,
+            child: Text('Toda la cola'),
+          ),
+          DropdownMenuItem(
+            value: AudioServiceRepeatMode.one,
+            child: Text('Una canción'),
+          ),
+        ],
+        onChanged: (mode) {
+          if (mode != null) redraw(() => unawaited(audio.setRepeatMode(mode)));
+        },
+      ),
+    ),
+
+    SwitchListTile(
+      title: const Text('Reproducción sin pausas'),
+      subtitle: const Text('Se aplica en transiciones sin fundido.'),
+      value: audio.gapless,
+      onChanged: (value) => redraw(() => unawaited(audio.setGapless(value))),
+    ),
+    ListTile(
+      title: const Text('Normalización de volumen'),
+      subtitle: const Text('ReplayGain'),
+      trailing: DropdownButton<ReplayGainMode>(
+        value: audio.replayGainMode,
+        items: const [
+          DropdownMenuItem(
+            value: ReplayGainMode.off,
+            child: Text('Desactivada'),
+          ),
+          DropdownMenuItem(
+            value: ReplayGainMode.track,
+            child: Text('Por canción'),
+          ),
+          DropdownMenuItem(
+            value: ReplayGainMode.album,
+            child: Text('Por álbum'),
+          ),
+        ],
+        onChanged: (value) {
+          if (value != null) {
+            redraw(() => unawaited(audio.setReplayGain(value)));
+          }
+        },
+      ),
+    ),
+    SwitchListTile(
+      title: const Text('Fundido entre canciones'),
+      subtitle: const Text('Mezcla las pistas cuando avanzan automáticamente.'),
+      value: audio.crossfadeSeconds > 0,
+      onChanged: (enabled) {
+        redraw(() => unawaited(audio.setCrossfade(enabled: enabled)));
+      },
+    ),
+    if (audio.crossfadeSeconds > 0)
+      ListTile(
+        title: Text('Duración: ${audio.crossfadeLength} s'),
+        subtitle: Slider(
+          min: 1,
+          max: 12,
+          divisions: 11,
+          value: audio.crossfadeLength.toDouble(),
+          label: '${audio.crossfadeLength} s',
+          onChanged: (value) {
+            redraw(
+              () => unawaited(
+                audio.setCrossfade(enabled: true, seconds: value.round()),
+              ),
+            );
+          },
+        ),
+      ),
+  ];
+
+  List<Widget> backgroundSettings(BuildContext context, StateSetter redraw) => [
+    if (Platform.isWindows)
+      SwitchListTile(
+        title: const Text('Seguir reproduciendo al cerrar la ventana'),
+        subtitle: const Text(
+          'Se mantiene en la bandeja. Usa Salir en el icono para cerrar completamente.',
+        ),
+        value: library.closeToTray,
+        onChanged: library.setCloseToTray,
+      ),
+    if (widget.notifications != null)
+      ListenableBuilder(
+        listenable: widget.notifications!,
+        builder: (context, _) => LayoutBuilder(
+          builder: (context, bounds) {
+            var buttonHeight = 48.0;
+            for (final label in [
+              'Solicitar permiso',
+              'Abrir ajustes de notificaciones',
+              'Revisar restricciones de batería',
+              'Diagnóstico multimedia',
+            ]) {
+              final painter = TextPainter(
+                text: TextSpan(
+                  text: label,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout(maxWidth: max(1, bounds.maxWidth - 80));
+              buttonHeight = max(buttonHeight, painter.height + 24);
+              painter.dispose();
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ListTile(
+                  title: const Text('Notificaciones de reproducción'),
+                  subtitle: Text(
+                    widget.notifications!.enabled == true
+                        ? 'Permiso concedido. Los controles dependen también del servicio multimedia.'
+                        : 'Android no permite notificaciones. Revisa sus ajustes.',
+                  ),
+                ),
+                SizedBox(
+                  height: buttonHeight,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => widget.notifications!.request(),
+                    icon: const Icon(Icons.notifications_active_outlined),
+                    label: const Text('Solicitar permiso'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: buttonHeight,
+                  child: OutlinedButton.icon(
+                    onPressed: widget.notifications!.openSettings,
+                    icon: const Icon(Icons.notifications_outlined),
+                    label: const Text('Abrir ajustes de notificaciones'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: buttonHeight,
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        widget.notifications!.openBatterySettings(),
+                    icon: const Icon(Icons.battery_saver_outlined),
+                    label: const Text('Revisar restricciones de batería'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: buttonHeight,
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        showDiagnostics(context, audio, widget.notifications),
+                    icon: const Icon(Icons.monitor_heart_outlined),
+                    label: const Text('Diagnóstico multimedia'),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+  ];
+
+  List<Widget> homeWidgetSettings(BuildContext context, StateSetter redraw) => [
+    const Text(
+      'Carátula, anterior, reproducir/pausar y siguiente sin abrir la app.',
+    ),
+    const SizedBox(height: 12),
+    FilledButton.tonalIcon(
+      onPressed: () async {
+        var offered = false;
+        try {
+          offered = await HomeWidget.pin();
+        } catch (_) {}
+        if (!context.mounted) return;
+        if (!offered) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Mantén pulsada la pantalla de inicio → Widgets → RP Music.',
+              ),
+            ),
+          );
+        }
+      },
+      icon: const Icon(Icons.add_to_home_screen),
+      label: const Text('Añadir widget'),
+    ),
+  ];
+
+  List<Widget> librarySettings(BuildContext context, StateSetter redraw) => [
+    ListTile(
+      leading: const ThemeIcon('folder', Icons.folder_open),
+      title: const Text('Carpeta de música'),
+      subtitle: Text(library.root ?? 'Sin seleccionar'),
+    ),
+    FilledButton.tonalIcon(
+      onPressed: library.scanning || library.choosing || library.deleting
+          ? null
+          : library.chooseRoot,
+      icon: const ThemeIcon('folder', Icons.folder_open),
+      label: const Text('Cambiar carpeta'),
+    ),
+    if (Platform.isAndroid)
+      OutlinedButton.icon(
+        onPressed:
+            library.root == null ||
+                library.choosing ||
+                library.scanning ||
+                library.deleting
+            ? null
+            : library.requestWriteAccess,
+        icon: const Icon(Icons.folder_shared_outlined),
+        label: const Text('Permitir eliminar archivos'),
+      ),
+    const ListTile(
+      leading: Icon(Icons.offline_bolt_outlined),
+      title: Text('Local y sin cuenta'),
+      subtitle: Text('Tu biblioteca permanece en este dispositivo.'),
+    ),
+  ];
 }
 
 class _PlaylistDialog extends StatefulWidget {
@@ -2251,24 +2344,18 @@ class _PlayerPanelState extends State<PlayerPanel> {
                           stream: audio.playerStateStream,
                           initialData: audio.player.playerState,
                           builder: (context, state) => IconButton.filled(
-                            tooltip: audio.queueEnded
-                                ? 'Reiniciar cola'
-                                : audio.player.playing
+                            tooltip: audio.player.playing
                                 ? 'Pausar'
                                 : 'Reproducir',
-                            onPressed: () => audio.queueEnded
-                                ? audio.restartQueue()
-                                : audio.player.playing
+                            onPressed: () => audio.player.playing
                                 ? audio.pause()
                                 : audio.play(),
-                            icon: audio.queueEnded
-                                ? const Icon(Icons.replay_rounded)
-                                : ThemeIcon(
-                                    audio.player.playing ? 'pause' : 'play',
-                                    audio.player.playing
-                                        ? Icons.pause
-                                        : Icons.play_arrow,
-                                  ),
+                            icon: ThemeIcon(
+                              audio.player.playing ? 'pause' : 'play',
+                              audio.player.playing
+                                  ? Icons.pause
+                                  : Icons.play_arrow,
+                            ),
                           ),
                         ),
                       ],

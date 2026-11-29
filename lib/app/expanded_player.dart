@@ -313,52 +313,35 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                           iconSize: 32,
                         ),
                       ),
-                      if (audio.queueEnded)
-                        Flexible(
-                          flex: 2,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
+                      Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: colors.primary.withValues(alpha: .14),
+                              blurRadius: 28,
+                              spreadRadius: 3,
                             ),
-                            onPressed: audio.restartQueue,
-                            child: const Text(
-                              'Reiniciar cola',
-                              textAlign: TextAlign.center,
-                            ),
+                          ],
+                        ),
+                        child: IconButton.filled(
+                          tooltip: playing ? 'Pausar' : 'Reproducir',
+                          style: IconButton.styleFrom(
+                            fixedSize: Size.square(dense ? 56 : 64),
+                            padding: EdgeInsets.zero,
+                            alignment: Alignment.center,
+                            iconSize: dense ? 32 : 36,
                           ),
-                        )
-                      else
-                        Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: colors.primary.withValues(alpha: .14),
-                                blurRadius: 28,
-                                spreadRadius: 3,
-                              ),
-                            ],
-                          ),
-                          child: IconButton.filled(
-                            tooltip: playing ? 'Pausar' : 'Reproducir',
-                            style: IconButton.styleFrom(
-                              fixedSize: Size.square(dense ? 56 : 64),
-                              padding: EdgeInsets.zero,
-                              alignment: Alignment.center,
-                              iconSize: dense ? 32 : 36,
-                            ),
-                            onPressed: () =>
-                                playing ? audio.pause() : audio.play(),
-                            icon: ThemeIcon(
-                              playing ? 'pause' : 'play',
-                              playing
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                            ),
+                          onPressed: () =>
+                              playing ? audio.pause() : audio.play(),
+                          icon: ThemeIcon(
+                            playing ? 'pause' : 'play',
+                            playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
                           ),
                         ),
+                      ),
                       Expanded(
                         child: IconButton(
                           tooltip: 'Siguiente',

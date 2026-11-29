@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../playback/equalizer_settings.dart';
 import '../playback/music_handler.dart';
+import 'option_menu.dart';
 
 void showPlayerEqualizer(BuildContext context, MusicHandler audio) {
   showModalBottomSheet<void>(
@@ -456,34 +457,63 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
   List<Widget> _profileControls() => [
     const SizedBox(height: 12),
     const Divider(),
-    Text('Perfiles', style: Theme.of(context).textTheme.titleMedium),
-    for (final profile in audio.equalizerProfiles)
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(profile.name),
-        subtitle: const Text('Toca para aplicar'),
-        onTap: _applying
-            ? null
-            : () => _perform(() => audio.applyEqualizerProfile(profile)),
-        trailing: PopupMenuButton<_ProfileAction>(
+    if (audio.equalizerProfiles.isNotEmpty)
+      Align(
+        alignment: Alignment.centerLeft,
+        child: PopupMenuButton<EqualizerProfile>(
           enabled: !_applying,
-          tooltip: 'Opciones del perfil',
-          onSelected: (action) => _perform(
-            () => switch (action) {
-              _ProfileAction.export => _exportProfile(profile),
-              _ProfileAction.remove => audio.removeEqualizerProfile(profile),
-            },
-          ),
-          itemBuilder: (_) => const [
-            PopupMenuItem(
-              value: _ProfileAction.export,
-              child: Text('Exportar'),
-            ),
-            PopupMenuItem(
-              value: _ProfileAction.remove,
-              child: Text('Eliminar'),
-            ),
+          tooltip: 'Perfiles guardados',
+          shape: optionMenuShape,
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          onSelected: (profile) =>
+              _perform(() => audio.applyEqualizerProfile(profile)),
+          itemBuilder: (menuContext) => [
+            for (final profile in audio.equalizerProfiles)
+              PopupMenuItem(
+                value: profile,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OptionMenuRow(profile.name, Icons.tune_rounded),
+                    ),
+                    PopupMenuButton<_ProfileAction>(
+                      tooltip: 'Opciones de ${profile.name}',
+                      shape: optionMenuShape,
+                      onSelected: (action) {
+                        Navigator.of(menuContext).pop();
+                        _perform(
+                          () => switch (action) {
+                            _ProfileAction.export => _exportProfile(profile),
+                            _ProfileAction.remove =>
+                              audio.removeEqualizerProfile(profile),
+                          },
+                        );
+                      },
+                      itemBuilder: (_) => [
+                        optionMenuItem(
+                          _ProfileAction.export,
+                          'Exportar',
+                          Icons.ios_share_rounded,
+                        ),
+                        optionMenuItem(
+                          _ProfileAction.remove,
+                          'Eliminar',
+                          Icons.delete_outline,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
           ],
+          child: const SizedBox(
+            width: 210,
+            child: OptionMenuRow(
+              'Perfiles guardados',
+              Icons.expand_more_rounded,
+            ),
+          ),
         ),
       ),
     Wrap(

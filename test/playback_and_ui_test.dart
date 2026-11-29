@@ -521,9 +521,13 @@ void main() {
       expect(find.text('Cantidad de canciones'), findsNothing);
       await tester.tap(find.text('Ajustes'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Apariencia'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButton<bool>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tarjetas').last);
+      await tester.pumpAndSettle();
+      await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Listas'));
       await tester.pumpAndSettle();
@@ -670,6 +674,8 @@ void main() {
       expect(find.text('Temas'), findsNothing);
       await tester.tap(find.text('Ajustes'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Apariencia'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Temas'));
       await tester.pumpAndSettle();
       expect(find.text('Importar tema'), findsNothing);
@@ -686,7 +692,12 @@ void main() {
         const Duration(seconds: 5),
       );
       expect(find.text('Tema oscuro'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Beta'), 300);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      final about = find.text('Acerca de RP Music');
+      await tester.scrollUntilVisible(about, 180);
+      await tester.tap(about);
+      await tester.pumpAndSettle();
       expect(find.text('Beta'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

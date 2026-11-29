@@ -22,7 +22,7 @@ List<String> pending(MusicHandler audio) =>
     audio.tracks.skip(audio.index + 1).map((track) => track.title).toList();
 
 void main() {
-  testWidgets('reinicia una cola terminada conservando sus ediciones', (
+  testWidgets('reinicia automaticamente una cola conservando sus ediciones', (
     tester,
   ) async {
     final player = FakePlayer(liveStates: true);
@@ -35,14 +35,28 @@ void main() {
     await audio.skipToNext();
     player.complete();
     await tester.pump();
-    expect(audio.queueEnded, isTrue);
-    expect(player.playing, isFalse);
-
-    await audio.play();
-    expect(audio.queueEnded, isFalse);
+    expect(player.playing, isTrue);
+    expect(player.position, Duration.zero);
     expect(audio.index, 0);
     expect(audio.tracks.map((t) => t.title), ['A', 'D', 'C']);
     expect(List.generate(audio.tracks.length, audio.queueEntryAt), entries);
+    await audio.close();
+  });
+
+  testWidgets('con repeticion desactivada vuelve al inicio en pausa', (
+    tester,
+  ) async {
+    final player = FakePlayer(liveStates: true);
+    final audio = MusicHandler(player: player);
+    await audio.setRepeatMode(AudioServiceRepeatMode.none);
+    await audio.select(tracks.take(2).toList(), 1);
+    player.complete();
+    await tester.pump();
+    expect(player.playing, isFalse);
+    expect(player.position, Duration.zero);
+    expect(audio.mediaItem.value?.title, 'A');
+    await audio.play();
+    expect(player.playing, isTrue);
     await audio.close();
   });
 
@@ -57,7 +71,7 @@ void main() {
     final last = audio.tracks[audio.index].id;
     player.complete();
     await tester.pump();
-    expect(audio.queueEnded, isFalse);
+    expect(player.playing, isTrue);
     expect(audio.index, 0);
     expect(audio.tracks.first.id, isNot(last));
     expect(audio.tracks.map((t) => t.title), unorderedEquals(['A', 'B', 'C']));
@@ -155,6 +169,7 @@ void main() {
         await audio.skipToNext();
         expect(audio.mediaItem.value?.title, title);
       }
+      await audio.setRepeatMode(AudioServiceRepeatMode.none);
       await audio.skipToNext();
       expect(audio.mediaItem.value?.title, visible.last);
     },

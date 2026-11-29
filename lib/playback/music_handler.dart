@@ -604,15 +604,6 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   }
 
   bool _playIntent = false;
-  bool _queueEnded = false;
-  bool get queueEnded => _queueEnded;
-
-  void _setQueueEnded(bool value) {
-    if (_queueEnded == value) return;
-    _queueEnded = value;
-    _states.add(player.playerState);
-  }
-
   List<Track> tracks = [];
   int index = -1;
   final List<int> _previousTracks = [], _forwardTracks = [];
@@ -828,7 +819,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   }
 
   int _queueGeneration = 0;
-  AudioServiceRepeatMode _repeatMode = AudioServiceRepeatMode.none;
+  AudioServiceRepeatMode _repeatMode = AudioServiceRepeatMode.all;
   AudioServiceRepeatMode get repeatMode => _repeatMode;
   bool get repeat => _repeatMode == AudioServiceRepeatMode.one;
   set repeat(bool value) {
@@ -1130,7 +1121,6 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   }) {
     if (_shuttingDown) return Future.value();
     if (selected < 0 || selected >= source.length) return Future.value();
-    _setQueueEnded(false);
     _cancelCrossfade();
     _failedCrossfadeEntry = null;
     final sameQueue =
@@ -1319,7 +1309,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   }
 
   Future<void> _advance() async {
-    if (_shuttingDown || !_playIntent || index < 0 || _queueEnded) return;
+    if (_shuttingDown || !_playIntent || index < 0) return;
     if (repeat && index >= 0) {
       await seek(Duration.zero);
       unawaited(play());
@@ -1327,21 +1317,22 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     }
     if (index + 1 < tracks.length) {
       await skipToNext();
-    } else if (repeatMode == AudioServiceRepeatMode.all) {
-      await restartQueue();
     } else {
-      _setQueueEnded(true);
-      await pause();
+      await restartQueue(autoplay: repeatMode == AudioServiceRepeatMode.all);
     }
   }
 
-  Future<void> restartQueue() {
+  Future<void> restartQueue({bool autoplay = true}) {
     if (_shuttingDown || tracks.isEmpty) return Future.value();
     if (shuffle && tracks.length > 1) {
       final lastId = index >= 0 ? tracks[index].id : null;
       final order = List<int>.generate(tracks.length, (i) => i)..shuffle();
       final alternative = order.indexWhere((i) => tracks[i].id != lastId);
-      if (alternative > 0) order.insert(0, order.removeAt(alternative));
+      if (alternative >= 0) {
+        final first = order.removeAt(alternative);
+        order.shuffle();
+        order.insert(0, first);
+      }
       tracks = List.unmodifiable(order.map((i) => tracks[i]));
       _entries = order.map((i) => _entries[i]).toList();
     }
@@ -1349,16 +1340,18 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     _previousTracks.clear();
     _forwardTracks.clear();
     _loadedEntry = null;
-    return select(tracks, 0, preserveQueue: true, recordHistory: false);
+    return select(
+      tracks,
+      0,
+      autoplay: autoplay,
+      preserveQueue: true,
+      recordHistory: false,
+    );
   }
 
   @override
   Future<void> play() async {
     if (_shuttingDown) return;
-    if (queueEnded) {
-      await restartQueue();
-      return;
-    }
     if (index < 0) {
       if (tracks.isNotEmpty) {
         await select(tracks, 0, preserveQueue: true);
@@ -1392,7 +1385,6 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> seek(Duration position) async {
-    _setQueueEnded(false);
     _cancelCrossfade();
     await player.seek(position);
     if (sessionStore != null) {
@@ -1420,7 +1412,6 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       'shuffle': shuffle,
       'repeat': repeat,
       'repeatMode': repeatMode.name,
-      'queueEnded': queueEnded,
       'previous': List<int>.of(_previousTracks),
       'forward': List<int>.of(_forwardTracks),
     };
@@ -1458,13 +1449,17 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
           : restored.indexWhere((t) => t.id == saved['current']);
       if (restored.isEmpty) return;
       _shuffle = saved['shuffle'] as bool? ?? false;
+      final legacyQueue = saved.containsKey('queueEnded');
+      final mode = AudioServiceRepeatMode.values.firstWhere(
+        (mode) => mode.name == saved['repeatMode'],
+        orElse: () => saved['repeat'] == true
+            ? AudioServiceRepeatMode.one
+            : AudioServiceRepeatMode.all,
+      );
       _setRepeatMode(
-        AudioServiceRepeatMode.values.firstWhere(
-          (mode) => mode.name == saved['repeatMode'],
-          orElse: () => saved['repeat'] == true
-              ? AudioServiceRepeatMode.one
-              : AudioServiceRepeatMode.none,
-        ),
+        legacyQueue && mode == AudioServiceRepeatMode.none
+            ? AudioServiceRepeatMode.all
+            : mode,
       );
       tracks = List.unmodifiable(restored);
       _entries = availableEntries.keys.toList();
@@ -1485,6 +1480,11 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
         index = selected;
         _arrangePending();
       }
+      if (saved['queueEnded'] == true) {
+        index = selected;
+        await restartQueue(autoplay: false);
+        return;
+      }
       if (selected < 0) {
         _queueChanged();
         return;
@@ -1503,7 +1503,6 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
         recordHistory: false,
       );
       if (_generation != restoreGeneration || _shuttingDown) return;
-      _setQueueEnded(saved['queueEnded'] == true);
       for (final pair in [
         (saved['previous'], _previousTracks),
         (saved['forward'], _forwardTracks),
@@ -1529,7 +1528,6 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> stop() async {
-    _setQueueEnded(false);
     _cancelCrossfade();
     ++_generation;
     _nativeQueue = false;

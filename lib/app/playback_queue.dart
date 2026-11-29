@@ -324,42 +324,66 @@ class _PlaybackQueueState extends State<PlaybackQueue> {
                             }
                           }
 
-                          return TrackContextRegion(
+                          return Dismissible(
                             key: ValueKey('queue-entry-$entry'),
-                            open: (position) async {
-                              final action = await showTrackContextMenu(
-                                context,
-                                position,
-                                options,
-                              );
-                              if (context.mounted && action != null) {
-                                choose(action);
-                              }
-                            },
-                            child: ListTile(
-                              key: ValueKey('queue-track-${start + i}'),
-                              leading: library == null
-                                  ? null
-                                  : Artwork(id: track.id, library: library!),
-                              title: Text(
-                                track.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                            direction: DismissDirection.endToStart,
+                            resizeDuration: null,
+                            onDismissed: (_) => choose(_QueueAction.remove),
+                            background: ColoredBox(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .errorContainer,
+                              child: Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                    end: 20,
+                                  ),
+                                  child: Icon(
+                                    Icons.remove_circle_outline_rounded,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onErrorContainer,
+                                  ),
+                                ),
                               ),
-                              subtitle: Text(
-                                track.artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              onTap: () => audio.playQueueEntry(entry),
-                              trailing: ReorderableDragStartListener(
-                                index: i,
-                                child: const Tooltip(
-                                  message: 'Arrastra para reordenar',
-                                  child: SizedBox(
-                                    width: 44,
-                                    height: 48,
-                                    child: Icon(Icons.drag_handle),
+                            ),
+                            child: TrackContextRegion(
+                              open: (position) async {
+                                final action = await showTrackContextMenu(
+                                  context,
+                                  position,
+                                  options,
+                                );
+                                if (context.mounted && action != null) {
+                                  choose(action);
+                                }
+                              },
+                              child: ListTile(
+                                key: ValueKey('queue-track-${start + i}'),
+                                leading: library == null
+                                    ? null
+                                    : Artwork(id: track.id, library: library!),
+                                title: Text(
+                                  track.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  track.artist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                onTap: () => audio.playQueueEntry(entry),
+                                trailing: ReorderableDragStartListener(
+                                  index: i,
+                                  child: const Tooltip(
+                                    message: 'Arrastra para reordenar',
+                                    child: SizedBox(
+                                      width: 44,
+                                      height: 48,
+                                      child: Icon(Icons.drag_handle),
+                                    ),
                                   ),
                                 ),
                               ),

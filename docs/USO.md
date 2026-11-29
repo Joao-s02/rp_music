@@ -10,7 +10,7 @@ En Android, descarga el APK universal o ARM64 si tu teléfono admite esa arquite
 
 - Abre **Reproductor → ⋮ → Ecualizador** para ajustar bandas, filtros y perfiles.
 - Abre **Cola → ⋮ → Mezclar cola** para barajar las canciones pendientes.
-- Pulsa **Reiniciar cola** al terminar la última pista o activa **Repetir todo** para empezar otra vuelta automáticamente.
+- **Repetir todo** viene activado por defecto. Al terminar la última pista, empieza otra vuelta con el mismo orden o con una mezcla nueva si usas **Aleatorio**. Con la repetición desactivada, la cola vuelve al inicio y queda en pausa.
 
 Consulta [los cambios](CAMBIOS-0.5.1.md) y [las pruebas](PRUEBAS-0.5.1.md) de esta versión.
 
@@ -23,6 +23,14 @@ Escucha la biblioteca local desde Biblioteca, Favoritos y Listas. Letras lee las
 En **Ajustes → Apariencia → Temas**, importa un archivo `.rptheme` o instala Minimalista desde el catálogo de prueba. El tema se aplica a toda la app. Pulsa **RP Music** para volver al aspecto predeterminado o usa la papelera para quitar un tema instalado. [Crear un tema](TEMAS.md).
 
 La versión tiene pruebas automatizadas y compilaciones verificadas. La actualización real y las pruebas de escucha en dispositivos siguen pendientes.
+
+En las vistas principales de **Biblioteca**, desliza sobre el contenido hacia la izquierda para avanzar de Canciones a Álbumes, Artistas y Carpetas. Desliza hacia la derecha para retroceder. También puedes cambiar de categoría desde el selector.
+
+En el ecualizador, abre **Perfiles guardados** y toca un nombre para aplicarlo. El menú junto al nombre permite exportarlo o eliminarlo.
+
+En la cola, desliza hacia la izquierda una canción de **A continuación** para quitarla. Pulsa **Deshacer** en el aviso para recuperar su turno.
+
+En **Ajustes**, abre la categoría que quieras cambiar. **Reproducción** reúne repetición, fundido y ReplayGain. **Biblioteca** reúne carpeta y permisos. **Acerca de RP Music** muestra la versión y las actualizaciones.
 
 ## Recuperación de biblioteca (A01), incluida en 0.3.18
 
