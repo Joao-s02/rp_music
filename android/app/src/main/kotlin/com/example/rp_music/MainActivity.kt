@@ -36,6 +36,8 @@ class MainActivity : AudioServiceActivity() {
                 "openProjectLink" -> {
                     val url = when (call.argument<String>("destination")) {
                         "profile" -> "https://github.com/Joao-s02"
+                        "santander" -> "https://github.com/Santander2023"
+                        "jhon" -> "https://github.com/jhon-mvp25X"
                         "source" -> "https://github.com/Joao-s02/rp_music"
                         "issues" -> "https://github.com/Joao-s02/rp_music/issues"
                         else -> null

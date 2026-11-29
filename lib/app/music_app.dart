@@ -1,3 +1,4 @@
+import 'statistics_view.dart';
 import '../data/replay_gain.dart';
 import 'playback_queue.dart';
 import '../artists/artist_portraits.dart';
@@ -163,11 +164,11 @@ class _MusicHomeState extends State<MusicHome>
   final search = TextEditingController();
   LibraryController get library => widget.library;
   MusicHandler get audio => widget.audio;
-  static const labels = ['Biblioteca', 'Favoritos', 'Listas', 'Ajustes'];
-  static const iconSlots = ['library', 'favorites', 'playlists', 'settings'];
+  static const labels = ['Biblioteca', 'Estadísticas', 'Listas', 'Ajustes'];
+  static const iconSlots = ['library', 'statistics', 'playlists', 'settings'];
   static const icons = [
     Icons.library_music_outlined,
-    Icons.favorite_outline,
+    Icons.bar_chart_rounded,
     Icons.queue_music,
     Icons.settings_outlined,
   ];
@@ -268,7 +269,7 @@ class _MusicHomeState extends State<MusicHome>
   bool dismissHome() {
     if (group != null) {
       selectGroup(null);
-    } else if (searchExpanded && page <= 1) {
+    } else if (searchExpanded && page == 0) {
       toggleSearch();
     } else {
       return false;
@@ -410,7 +411,7 @@ class _MusicHomeState extends State<MusicHome>
                                       ],
                                     ),
                                   ),
-                                  if (page <= 1)
+                                  if (page == 0)
                                     IconButton(
                                       tooltip: searchExpanded
                                           ? 'Cerrar búsqueda'
@@ -423,7 +424,6 @@ class _MusicHomeState extends State<MusicHome>
                                             ),
                                       onPressed: toggleSearch,
                                     ),
-                                  if (page == 1) trackOrderingControls(),
                                   if (page == 2 && group == null) ...[
                                     playlistOrderingControls(),
                                     IconButton(
@@ -490,15 +490,10 @@ class _MusicHomeState extends State<MusicHome>
                                   : const AlwaysStoppedAnimation(Offset.zero),
                               child: switch (page) {
                                 0 => libraryView(),
-                                1 => trackList(
-                                  library.tracks
-                                      .where(
-                                        (t) =>
-                                            library.favorites.contains(t.id) &&
-                                            matchesSearch(t),
-                                      )
-                                      .toList(),
-                                  empty: 'Tus canciones favoritas aparecerán aquí.',
+                                1 => StatisticsView(
+                                  stats: audio.listeningStats,
+                                  library: library,
+                                  audio: audio,
                                 ),
                                 2 => playlistView(),
                                 _ => settingsView(),
@@ -570,7 +565,7 @@ class _MusicHomeState extends State<MusicHome>
         child: PlayerKeyboard(
           audio: audio,
           onEscape: dismissHome,
-          onSearch: page <= 1 && !showingAlbum
+          onSearch: page == 0 && !showingAlbum
               ? () {
                   if (searchExpanded) {
                     searchFocus.requestFocus();
@@ -628,7 +623,13 @@ class _MusicHomeState extends State<MusicHome>
     ),
   );
 
-  static const libraryViews = ['Canciones', 'Álbumes', 'Artistas', 'Carpetas'];
+  static const libraryViews = [
+    'Canciones',
+    'Álbumes',
+    'Artistas',
+    'Carpetas',
+    'Favoritos',
+  ];
 
   TextStyle? get headerTextStyle => MediaQuery.sizeOf(context).width >= 850
       ? Theme.of(context).textTheme.headlineMedium
@@ -639,10 +640,11 @@ class _MusicHomeState extends State<MusicHome>
     Icons.album_outlined,
     Icons.person_outline_rounded,
     Icons.folder_outlined,
+    Icons.favorite_outline,
   ];
 
   Widget librarySearchBar() {
-    final field = page <= 1 && searchExpanded
+    final field = page == 0 && searchExpanded
         ? Padding(
             key: const ValueKey('library-search'),
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
@@ -688,113 +690,190 @@ class _MusicHomeState extends State<MusicHome>
     });
   }
 
-  Widget libraryViewSelector() => PopupMenuButton<int>(
-    tooltip: 'Vista de biblioteca',
-    borderRadius: BorderRadius.circular(24),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-    color: Theme.of(context).colorScheme.surfaceContainerHigh,
-    onSelected: selectLibraryView,
-    itemBuilder: (_) => [
-      for (final (index, name) in libraryViews.indexed)
-        PopupMenuItem(
-          value: index,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: OptionMenuRow(name, viewIcons[index], selected: index == view),
-        ),
-    ],
-    child: Container(
-      height: 48,
-      alignment: Alignment.centerLeft,
-      child: Ink(
-        decoration: ShapeDecoration(
-          color: Theme.of(context).colorScheme.primaryContainer,
-          shape: const StadiumBorder(),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                viewIcons[view],
-                size: 18,
-                color: Theme.of(context).colorScheme.onPrimaryContainer,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: FittedBox(
-                  alignment: Alignment.centerLeft,
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    libraryViews[view],
-                    maxLines: 1,
-                    style: headerTextStyle?.copyWith(
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
+  Future<void> openLibraryViewSelector() async {
+    final selected = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) {
+        final colors = Theme.of(sheet).colorScheme;
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  title: Text(
+                    'Vista de biblioteca',
+                    style: Theme.of(sheet).textTheme.titleMedium,
                   ),
                 ),
+                for (final (index, name) in libraryViews.indexed)
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    selected: index == view,
+                    selectedTileColor: colors.primaryContainer,
+                    selectedColor: colors.onPrimaryContainer,
+                    leading: Icon(viewIcons[index]),
+                    title: Text(
+                      name,
+                      style: index == view
+                          ? const TextStyle(fontWeight: FontWeight.w700)
+                          : null,
+                    ),
+                    onTap: () => Navigator.pop(sheet, index),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (mounted && selected != null) selectLibraryView(selected);
+  }
+
+  Widget libraryViewSelector() => Tooltip(
+    message: 'Vista de biblioteca',
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: openLibraryViewSelector,
+        child: Container(
+          height: 48,
+          alignment: Alignment.centerLeft,
+          child: Ink(
+            decoration: ShapeDecoration(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              shape: const StadiumBorder(),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    viewIcons[view],
+                    size: 18,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: FittedBox(
+                      alignment: Alignment.centerLeft,
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        libraryViews[view],
+                        maxLines: 1,
+                        style: headerTextStyle?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     ),
   );
 
-  Widget libraryOptions() => Builder(
-    builder: (anchorContext) => PopupMenuButton<bool>(
-      tooltip: 'Opciones de biblioteca',
-      popUpAnimationStyle: const AnimationStyle(reverseDuration: Duration.zero),
-      icon: const ThemeIcon('more', Icons.more_vert),
-      shape: optionMenuShape,
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      onSelected: (filter) async {
-        if (!filter) {
-          await library.refresh();
-          return;
-        }
-        if (!anchorContext.mounted) return;
-        final anchor = anchorContext.findRenderObject()! as RenderBox;
-        final overlay =
-            Navigator.of(anchorContext).overlay!.context.findRenderObject()!
-                as RenderBox;
-        final selection = await showMenu<VoidCallback>(
-          context: anchorContext,
-          position: RelativeRect.fromSize(
-            anchor.localToGlobal(Offset.zero, ancestor: overlay) & anchor.size,
-            overlay.size,
-          ),
-          shape: optionMenuShape,
-          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          constraints: orderingMenuConstraints,
-          items: orderingItems(
-            options: trackSortOptions,
-            selected: library.sort,
-            onSelected: library.setSort,
-            ascending: library.ascending,
-            toggleDirection: library.toggleSortDirection,
-          ),
-        );
-        if (mounted) selection?.call();
-      },
-      itemBuilder: (_) => [
-        optionMenuItem(
-          true,
-          'Filtrado',
-          Icons.filter_list,
-          enabled:
-              library.root != null &&
-              (view == 0 || (view != 1 && group != null)),
-        ),
-        optionMenuItem(
-          false,
-          'Actualizar',
-          Icons.refresh,
-          enabled: library.root != null && !library.scanning,
-        ),
-      ],
-    ),
+  Widget libraryOptions() => IconButton(
+    tooltip: 'Opciones de biblioteca',
+    icon: const ThemeIcon('more', Icons.more_vert),
+    onPressed: openLibraryOptions,
   );
+
+  Future<void> openLibraryOptions() async {
+    final hasRoot = library.root != null;
+    final canFilter =
+        hasRoot && (view == 0 || view == 4 || (view != 1 && group != null));
+    final filter = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const ThemeIcon('filter', Icons.filter_list),
+                title: const Text('Filtrado'),
+                trailing: const Icon(Icons.chevron_right),
+                enabled: canFilter,
+                onTap: canFilter ? () => Navigator.pop(sheet, true) : null,
+              ),
+              ListTile(
+                leading: const Icon(Icons.refresh_rounded),
+                title: const Text('Actualizar'),
+                enabled: hasRoot && !library.scanning,
+                onTap: hasRoot && !library.scanning
+                    ? () => Navigator.pop(sheet, false)
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || filter == null) return;
+    if (!filter) {
+      await library.refresh();
+      return;
+    }
+
+    final action = await showModalBottomSheet<VoidCallback>(
+      context: context,
+      showDragHandle: true,
+      scrollControlDisabledMaxHeightRatio: .85,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(
+                  'Ordenar canciones',
+                  style: Theme.of(sheet).textTheme.titleMedium,
+                ),
+              ),
+              ListTile(
+                leading: Icon(
+                  library.ascending
+                      ? Icons.arrow_downward_rounded
+                      : Icons.arrow_upward_rounded,
+                ),
+                title: Text(library.ascending ? 'Descendente' : 'Ascendente'),
+                onTap: () => Navigator.pop(sheet, library.toggleSortDirection),
+              ),
+              const Divider(height: 12),
+              for (final (value, label, icon) in trackSortOptions)
+                ListTile(
+                  leading: Icon(icon),
+                  title: Text(label),
+                  selected: value == library.sort,
+                  trailing: value == library.sort
+                      ? const Icon(Icons.check_rounded)
+                      : null,
+                  onTap: () =>
+                      Navigator.pop(sheet, () => library.setSort(value)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted) action?.call();
+  }
 
   static const orderingMenuConstraints = BoxConstraints(
     minWidth: 196,
@@ -902,8 +981,18 @@ class _MusicHomeState extends State<MusicHome>
         ),
       );
     }
-    final filtered = library.tracks.where(matchesSearch).toList();
-    final content = view == 0 ? trackList(filtered) : groupedTracks(filtered);
+    final filtered = library.tracks.where(matchesSearch);
+    final content = switch (view) {
+      0 => trackList(filtered.toList(), allowPullToRefresh: true),
+      4 => trackList(
+        filtered
+            .where((track) => library.favorites.contains(track.id))
+            .toList(),
+        allowPullToRefresh: true,
+        empty: 'Tus canciones favoritas aparecerán aquí.',
+      ),
+      _ => groupedTracks(filtered.toList()),
+    };
     if (group != null) return content;
 
     return GestureDetector(
@@ -923,7 +1012,11 @@ class _MusicHomeState extends State<MusicHome>
           selectLibraryView(target);
         }
       },
-      child: content,
+      child: RefreshIndicator(
+        onRefresh: () => library.refresh(),
+        semanticsLabel: 'Actualizar biblioteca',
+        child: content,
+      ),
     );
   }
 
@@ -1023,40 +1116,46 @@ class _MusicHomeState extends State<MusicHome>
     bool favorite = false,
     String? playlist,
   }) async {
-    final action = await showDialog<String>(
+    final action = await showModalBottomSheet<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: Row(
-          children: [
-            Artwork(id: track.id, library: library),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(track.title),
-                  Text(
-                    track.artist,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final option in trackOptions(track, favorite, playlist))
+      showDragHandle: true,
+      scrollControlDisabledMaxHeightRatio: .85,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               ListTile(
-                enabled: option.enabled,
-                title: option.child,
-                onTap: option.enabled
-                    ? () => Navigator.pop(context, option.value)
-                    : null,
+                leading: Artwork(id: track.id, library: library),
+                title: Text(
+                  track.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(sheet).textTheme.titleMedium,
+                ),
+                subtitle: track.artist.isEmpty
+                    ? null
+                    : Text(
+                        track.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
               ),
-          ],
+              const Divider(height: 12),
+              for (final (value, label, icon, enabled) in trackOptions(
+                track,
+                favorite,
+                playlist,
+              ))
+                ListTile(
+                  leading: Icon(icon),
+                  enabled: enabled,
+                  title: Text(label),
+                  onTap: enabled ? () => Navigator.pop(sheet, value) : null,
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -1086,46 +1185,45 @@ class _MusicHomeState extends State<MusicHome>
     }
   }
 
-  List<PopupMenuItem<String>> trackOptions(
+  List<(String, String, IconData, bool)> trackOptions(
     Track track,
     bool favorite,
     String? playlist,
-  ) => [
-    if (playlist != null && !library.automaticPlaylist(playlist))
-      const PopupMenuItem(
-        value: 'remove-from-playlist',
-        child: Text('Quitar de esta lista'),
-      ),
-    const PopupMenuItem(
-      value: 'queue-next',
-      child: Text('Reproducir a continuación'),
-    ),
-    const PopupMenuItem(
-      value: 'queue-end',
-      child: Text('Añadir al final de la cola'),
-    ),
-
-    if (favorite && track.sourceId == null)
-      PopupMenuItem(
-        value: 'favorite',
-        child: Text(
-          library.favorites.contains(track.id)
-              ? 'Quitar de favoritos'
-              : 'Añadir a favoritos',
+  ) {
+    final isFavorite = library.favorites.contains(track.id);
+    return [
+      if (playlist != null && !library.automaticPlaylist(playlist))
+        (
+          'remove-from-playlist',
+          'Quitar de esta lista',
+          Icons.playlist_remove,
+          true,
         ),
+      ('queue-next', 'Reproducir a continuación', Icons.queue_play_next, true),
+      (
+        'queue-end',
+        'Añadir al final de la cola',
+        Icons.queue_music_rounded,
+        true,
       ),
-    const PopupMenuItem(value: 'playlist', child: Text('Añadir a una lista')),
-    const PopupMenuItem(
-      value: 'details',
-      child: Text('Detalles de la canción'),
-    ),
-    if (track.sourceId == null)
-      PopupMenuItem(
-        value: 'delete',
-        enabled: !library.scanning && !library.deleting,
-        child: const Text('Eliminar del dispositivo'),
-      ),
-  ];
+      if (favorite && track.sourceId == null)
+        (
+          'favorite',
+          isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos',
+          isFavorite ? Icons.favorite : Icons.favorite_border,
+          true,
+        ),
+      ('playlist', 'Añadir a una lista', Icons.playlist_add, true),
+      ('details', 'Detalles de la canción', Icons.info_outline, true),
+      if (track.sourceId == null)
+        (
+          'delete',
+          'Eliminar del dispositivo',
+          Icons.delete_outline,
+          !library.scanning && !library.deleting,
+        ),
+    ];
+  }
 
   Future<void> addSongToPlaylists(Track track) async {
     final names = library.playlists.keys
@@ -1268,7 +1366,11 @@ class _MusicHomeState extends State<MusicHome>
     }
     final keys = groups.keys.toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    if (keys.isEmpty) return empty('No hay resultados.', Icons.search_off);
+    if (keys.isEmpty) {
+      return refreshableLibraryEmpty(
+        empty('No hay resultados.', Icons.search_off),
+      );
+    }
     if (view == 1) {
       return LayoutBuilder(
         builder: (context, constraints) {
@@ -1277,6 +1379,7 @@ class _MusicHomeState extends State<MusicHome>
               (constraints.maxWidth - 40 - (columns - 1) * 12) / columns;
           return GridView.builder(
             key: PageStorageKey('library-grid-$view'),
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
@@ -1363,6 +1466,7 @@ class _MusicHomeState extends State<MusicHome>
       );
     }
     return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
       itemCount: keys.length,
       itemBuilder: (context, index) {
         final key = keys[index];
@@ -1401,14 +1505,25 @@ class _MusicHomeState extends State<MusicHome>
     );
   }
 
+  Widget refreshableLibraryEmpty(Widget child) => CustomScrollView(
+    physics: const AlwaysScrollableScrollPhysics(),
+    slivers: [SliverFillRemaining(hasScrollBody: false, child: child)],
+  );
+
   Widget trackList(
     List<Track> tracks, {
     String? playlist,
     Widget? header,
+    bool allowPullToRefresh = false,
     String empty =
         'No hay canciones. Actualiza la carpeta o cambia tu búsqueda.',
   }) {
     if (tracks.isEmpty) {
+      if (allowPullToRefresh && header == null) {
+        return refreshableLibraryEmpty(
+          this.empty(empty, Icons.music_note_outlined),
+        );
+      }
       return header == null
           ? this.empty(empty, Icons.music_note_outlined)
           : ListView(
@@ -1420,6 +1535,9 @@ class _MusicHomeState extends State<MusicHome>
     }
     tracks = library.ordered(tracks);
     final list = ListView.builder(
+      physics: allowPullToRefresh
+          ? const AlwaysScrollableScrollPhysics()
+          : null,
       scrollCacheExtent: const ScrollCacheExtent.pixels(480),
       itemExtent: header == null ? 72 : null,
       itemCount: tracks.length + (header == null ? 0 : 1),

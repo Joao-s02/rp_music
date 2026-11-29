@@ -1,7 +1,7 @@
 name: rp_music
 description: Reproductor local con temas para Android y Windows.
 publish_to: none
-version: 0.5.6+52
+version: 0.5.7+53
 environment:
   sdk: ^3.13.5
 dependencies:
@@ -45,6 +45,8 @@ flutter:
     - assets/themes/minimalista.rptheme
     - assets/branding/rp-music-variant-a.png
     - assets/branding/developer-avatar.jpg
+    - assets/branding/santander2023-avatar.jpg
+    - assets/branding/jhon-mvp25x-avatar.jpg
   fonts:
     - family: Inter
       fonts:

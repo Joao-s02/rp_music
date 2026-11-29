@@ -1,3 +1,5 @@
+import 'listening_stats.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -532,6 +534,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     }
     index++;
     _loadedEntry = _entries[index];
+    _listening.reset();
     _forwardTracks.clear();
     final track = tracks[index];
     final generation = ++_generation;
@@ -869,9 +872,32 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     await saveSession();
   }
 
+  final ListeningStats? listeningStats;
+  final _listeningClock = Stopwatch()..start();
+  final _listening = ListeningProgress();
+  int _listeningSeeks = 0;
+
+  void _recordListening(Duration position) {
+    final stats = listeningStats;
+    if (stats == null ||
+        index < 0 ||
+        _loading ||
+        _shuttingDown ||
+        _listeningSeeks > 0 ||
+        !player.playing ||
+        player.processingState != ProcessingState.ready) {
+      _listening.breakSegment();
+      return;
+    }
+    if (_listening.sample(position, _listeningClock.elapsed)) {
+      stats.record(tracks[index], DateTime.now());
+    }
+  }
+
   MusicHandler({
     AudioPlayer? player,
     this.sessionStore,
+    this.listeningStats,
     this.artworkLoader,
     this.replayGainLoader,
     this.onEmptyPlay,
@@ -898,10 +924,19 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     }
     _playerSubscriptions
       ..clear()
-      ..add(player.positionStream.listen(_positions.add))
+      ..add(
+        player.positionStream.listen((position) {
+          _recordListening(position);
+          _positions.add(position);
+        }),
+      )
       ..add(player.durationStream.listen(_durations.add))
       ..add(
         player.playerStateStream.listen((state) {
+          if (!state.playing ||
+              state.processingState != ProcessingState.ready) {
+            _listening.breakSegment();
+          }
           _states.add(state);
           if (!state.playing) _cancelCrossfade();
           _refreshCrossfadeTimer();
@@ -1010,6 +1045,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     }
     index++;
     _loadedEntry = prepared;
+    _listening.reset();
     _forwardTracks.clear();
     final track = tracks[index];
     final generation = ++_generation;
@@ -1255,6 +1291,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
             _forwardTracks.clear();
           }
           _loadedEntry = entry;
+          _listening.reset();
           _loading = false;
           _nativeQueue = _supportsNativeQueue;
           _refreshNativeQueue();
@@ -1340,6 +1377,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   Future<void> _advance() async {
     if (_shuttingDown || !_playIntent || index < 0) return;
     if (repeat && index >= 0) {
+      _listening.reset();
       await seek(Duration.zero);
       unawaited(play());
       return;
@@ -1416,7 +1454,13 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> seek(Duration position) async {
     _cancelCrossfade();
-    await player.seek(position);
+    _listening.breakSegment();
+    _listeningSeeks++;
+    try {
+      await player.seek(position);
+    } finally {
+      _listeningSeeks--;
+    }
     if (sessionStore != null) {
       _seekCheckpoint?.cancel();
       _seekCheckpoint = Timer(

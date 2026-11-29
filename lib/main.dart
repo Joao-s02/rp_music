@@ -1,3 +1,5 @@
+import 'playback/listening_stats.dart';
+
 import 'dart:io';
 import 'dart:async';
 
@@ -25,11 +27,19 @@ Future<void> main() async {
       LocalStore(Directory('${directory.path}/v2')),
       MusicFiles(),
     );
+    final stats = ListeningStats(
+      LocalStore(
+        Directory('${directory.path}/v2'),
+        baseName: 'listening_stats',
+      ),
+    );
+    await stats.load();
     final playbackReady = Completer<void>();
     late final MusicHandler handler;
     handler = Platform.isAndroid
         ? await AudioService.init(
             builder: () => MusicHandler(
+              listeningStats: stats,
               replayGainLoader: controller.files.replayGain,
               artworkLoader: controller.files.notificationArtwork,
               onEmptyPlay: () async {
@@ -50,6 +60,7 @@ Future<void> main() async {
             config: playbackServiceConfig,
           )
         : MusicHandler(
+            listeningStats: stats,
             replayGainLoader: controller.files.replayGain,
             sessionStore: LocalStore(
               Directory('${directory.path}/v2'),

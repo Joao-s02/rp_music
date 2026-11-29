@@ -8,6 +8,8 @@ import 'settings_section.dart';
 
 enum _ProjectLink {
   profile('https://github.com/Joao-s02'),
+  santander('https://github.com/Santander2023'),
+  jhon('https://github.com/jhon-mvp25X'),
   source('https://github.com/Joao-s02/rp_music'),
   issues('https://github.com/Joao-s02/rp_music/issues');
 
@@ -68,25 +70,43 @@ class AboutView extends StatelessWidget {
         SettingsSection(
           title: 'Desarrollo',
           children: [
-            ListTile(
-              leading: CircleAvatar(
-                backgroundColor: theme.colorScheme.primaryContainer,
-                foregroundColor: theme.colorScheme.onPrimaryContainer,
-                child: ClipOval(
-                  child: Image.asset(
-                    'assets/branding/developer-avatar.jpg',
-                    width: 40,
-                    height: 40,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const Text('J'),
+            for (final (link, role, avatar) in [
+              (
+                _ProjectLink.profile,
+                'Creador y desarrollador',
+                'developer-avatar.jpg',
+              ),
+              (
+                _ProjectLink.santander,
+                'Tester de Android',
+                'santander2023-avatar.jpg',
+              ),
+              (
+                _ProjectLink.jhon,
+                'Tester de Android',
+                'jhon-mvp25x-avatar.jpg',
+              ),
+            ])
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: theme.colorScheme.primaryContainer,
+                  foregroundColor: theme.colorScheme.onPrimaryContainer,
+                  child: ClipOval(
+                    child: Image.asset(
+                      'assets/branding/$avatar',
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          Text(link.url.split('/').last[0].toUpperCase()),
+                    ),
                   ),
                 ),
+                title: Text('@${link.url.split('/').last}'),
+                subtitle: Text(role),
+                trailing: const Icon(Icons.open_in_new, size: 18),
+                onTap: () => _open(context, link),
               ),
-              title: const Text('@Joao-s02'),
-              subtitle: const Text('Creador y desarrollador'),
-              trailing: const Icon(Icons.open_in_new, size: 18),
-              onTap: () => _open(context, _ProjectLink.profile),
-            ),
           ],
         ),
         SettingsSection(
