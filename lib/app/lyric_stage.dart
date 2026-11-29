@@ -97,11 +97,13 @@ class LyricPhrase extends StatelessWidget {
     required this.line,
     required this.position,
     required this.active,
+    this.blurInactive = false,
     this.size = 34,
   });
   final LyricLine line;
   final Duration position;
   final bool active;
+  final bool blurInactive;
   final double size;
   @override
   Widget build(BuildContext context) {
@@ -135,31 +137,35 @@ class LyricPhrase extends StatelessWidget {
           ? Duration.zero
           : const Duration(milliseconds: 420),
       curve: Curves.easeOutCubic,
-      child: line.words.isEmpty || !active
-          ? Text(
-              line.text.isEmpty ? '♪' : line.text,
-              style: style,
-              textAlign: textAlign,
-            )
-          : Text.rich(
-              TextSpan(
-                children: [
-                  if (line.leadingText.isNotEmpty)
-                    TextSpan(text: line.leadingText, style: style),
-                  ...line.words.map(
-                    (word) => TextSpan(
-                      text: word.text,
-                      style: style.copyWith(
-                        color: position >= word.time
-                            ? bright
-                            : colors.onSurface.withValues(alpha: .3),
+      child: ImageFiltered(
+        enabled: !active && blurInactive,
+        imageFilter: ui.ImageFilter.blur(sigmaX: 1.2, sigmaY: 1.2),
+        child: line.words.isEmpty || !active
+            ? Text(
+                line.text.isEmpty ? '♪' : line.text,
+                style: style,
+                textAlign: textAlign,
+              )
+            : Text.rich(
+                TextSpan(
+                  children: [
+                    if (line.leadingText.isNotEmpty)
+                      TextSpan(text: line.leadingText, style: style),
+                    ...line.words.map(
+                      (word) => TextSpan(
+                        text: word.text,
+                        style: style.copyWith(
+                          color: position >= word.time
+                              ? bright
+                              : colors.onSurface.withValues(alpha: .3),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+                textAlign: textAlign,
               ),
-              textAlign: textAlign,
-            ),
+      ),
     );
   }
 }

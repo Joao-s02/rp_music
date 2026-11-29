@@ -175,6 +175,25 @@ void main() {
     },
   );
 
+  test('apagar aleatorio conserva el punto de una selección directa', () async {
+    final player = FakePlayer();
+    final audio = MusicHandler(player: player)..shuffle = true;
+    addTearDown(audio.close);
+    await audio.select(tracks, 2);
+    final entry = audio.queueEntryAt(audio.index);
+    player.currentPosition = const Duration(seconds: 12);
+
+    audio.shuffle = false;
+
+    expect(audio.queueEntryAt(audio.index), entry);
+    expect(audio.mediaItem.value?.title, 'C');
+    expect(player.position, const Duration(seconds: 12));
+    expect(audio.tracks.map((track) => track.title), ['A', 'B', 'C', 'D', 'E']);
+    expect(pending(audio), ['D', 'E']);
+    await audio.skipToNext();
+    expect(audio.mediaItem.value?.title, 'D');
+  });
+
   test(
     'al apagar aleatorio se restaura el orden de origen con ediciones',
     () async {

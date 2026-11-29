@@ -6,6 +6,9 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import '../app/settings_section.dart';
+
 import 'package:flutter/services.dart';
 
 import '../data/local_store.dart';
@@ -692,18 +695,19 @@ class _ThemeLibraryViewState extends State<ThemeLibraryView> {
     listenable: widget.themes,
     builder: (context, _) => !widget.themes.initialized
         ? const Center(child: CircularProgressIndicator())
-        : ListView(
-            padding: const EdgeInsets.all(16),
+        : SettingsList(
             children: [
               if (busy) const LinearProgressIndicator(),
               Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
                 child: ExpansionTile(
                   key: const PageStorageKey('downloaded-themes'),
-                  leading: const Icon(Icons.download_done),
+                  leading: const SettingsIcon(Icons.download_done),
                   title: const Text('Descargados'),
                   children: [
                     ListTile(
-                      leading: const Icon(Icons.file_open_outlined),
+                      leading: const SettingsIcon(Icons.file_open_outlined),
                       title: const Text('Importar tema'),
                       onTap: busy ? null : () => run(import),
                     ),
@@ -740,9 +744,11 @@ class _ThemeLibraryViewState extends State<ThemeLibraryView> {
               ),
               const SizedBox(height: 12),
               Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
                 child: ExpansionTile(
                   key: const PageStorageKey('theme-catalog'),
-                  leading: const Icon(Icons.storefront_outlined),
+                  leading: const SettingsIcon(Icons.storefront_outlined),
                   title: const Text('Catálogo'),
                   children: [
                     ListTile(

@@ -266,6 +266,48 @@ void main() {
       tester.view.physicalSize = const Size(360, 510);
       await tester.pumpAndSettle();
       final lyricScroll = find.byType(SingleChildScrollView);
+      await tester.tap(find.byTooltip('Bloquear letra'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Desbloquear letra'), findsOneWidget);
+      final lyricTiles = find.ancestor(
+        of: find.byType(LyricPhrase),
+        matching: find.byType(ListTile),
+      );
+      expect(tester.widgetList<ListTile>(lyricTiles), isNotEmpty);
+      expect(
+        tester
+            .widgetList<ListTile>(lyricTiles)
+            .every((tile) => tile.onTap == null),
+        isTrue,
+      );
+      final scrollController = tester
+          .widget<SingleChildScrollView>(lyricScroll)
+          .controller!;
+      final lockedOffset = scrollController.offset;
+      await tester.drag(lyricScroll, const Offset(0, -160));
+      await tester.pumpAndSettle();
+      expect(scrollController.offset, lockedOffset);
+      expect(find.text('Seguir canción'), findsNothing);
+      player.positions.add(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widgetList<LyricPhrase>(find.byType(LyricPhrase))
+            .singleWhere((phrase) => phrase.active)
+            .line
+            .text,
+        'Mi voz cruza el cielo',
+      );
+      player.positions.add(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Desbloquear letra'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widgetList<ListTile>(lyricTiles)
+            .every((tile) => tile.onTap != null),
+        isTrue,
+      );
       await tester.drag(lyricScroll, const Offset(0, -160));
       await tester.pumpAndSettle();
       expect(find.byType(AppBar).hitTestable(), findsNothing);

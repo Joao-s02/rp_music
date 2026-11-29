@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_version.dart';
+import 'settings_section.dart';
 
 enum _ProjectLink {
   profile('https://github.com/Joao-s02'),
@@ -64,86 +65,107 @@ class AboutView extends StatelessWidget {
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Text('Desarrollo', style: theme.textTheme.titleMedium),
-        ),
-        Card(
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: theme.colorScheme.primaryContainer,
-              foregroundColor: theme.colorScheme.onPrimaryContainer,
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/branding/developer-avatar.png',
-                  width: 40,
-                  height: 40,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const Text('J'),
+        SettingsSection(
+          title: 'Desarrollo',
+          children: [
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: theme.colorScheme.primaryContainer,
+                foregroundColor: theme.colorScheme.onPrimaryContainer,
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/branding/developer-avatar.jpg',
+                    width: 40,
+                    height: 40,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const Text('J'),
+                  ),
                 ),
               ),
+              title: const Text('@Joao-s02'),
+              subtitle: const Text('Creador y desarrollador'),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => _open(context, _ProjectLink.profile),
             ),
-            title: const Text('@Joao-s02'),
-            subtitle: const Text('Creador y desarrollador'),
-            trailing: const Icon(Icons.open_in_new, size: 18),
-            onTap: () => _open(context, _ProjectLink.profile),
-          ),
+          ],
         ),
-        const SizedBox(height: 12),
-        ListTile(
-          leading: const Icon(Icons.code_rounded),
-          title: const Text('Código fuente'),
-          trailing: const Icon(Icons.open_in_new, size: 18),
-          onTap: () => _open(context, _ProjectLink.source),
+        SettingsSection(
+          title: 'Enlaces',
+          children: [
+            ListTile(
+              leading: const SettingsIcon(Icons.code_rounded),
+              title: const Text('Código fuente'),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => _open(context, _ProjectLink.source),
+            ),
+            ListTile(
+              leading: const SettingsIcon(Icons.bug_report_outlined),
+              title: const Text('Reportar un problema'),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => _open(context, _ProjectLink.issues),
+            ),
+          ],
         ),
-        ListTile(
-          leading: const Icon(Icons.bug_report_outlined),
-          title: const Text('Reportar un problema'),
-          trailing: const Icon(Icons.open_in_new, size: 18),
-          onTap: () => _open(context, _ProjectLink.issues),
-        ),
-        ListTile(
-          leading: const Icon(Icons.description_outlined),
-          title: const Text('Licencias'),
-          subtitle: const Text('GPL-3.0-or-later y avisos de terceros'),
-          onTap: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(
-              builder: (context) => Scaffold(
-                appBar: AppBar(title: const Text('Licencias')),
-                body: SafeArea(
-                  child: ListView(
-                    children: [
-                      for (final (title, file) in [
-                        ('Licencia de RP Music', 'LICENSE'),
-                        ('Avisos de terceros', 'THIRD_PARTY_NOTICES.md'),
-                      ])
-                        ListTile(
-                          title: Text(title),
-                          onTap: () => showDialog<void>(
-                            context: context,
-                            builder: (_) => AlertDialog(
-                              title: Text(title),
-                              scrollable: true,
-                              content: FutureBuilder<String>(
-                                future: rootBundle.loadString(file),
-                                builder: (_, snapshot) => snapshot.hasError
-                                    ? const Text(
-                                        'No se pudo leer el documento.',
-                                      )
-                                    : SelectableText(
-                                        snapshot.data ?? 'Cargando…',
+        SettingsSection(
+          title: 'Licencias',
+          children: [
+            ListTile(
+              leading: const SettingsIcon(Icons.description_outlined),
+              title: const Text('Licencia y avisos'),
+              trailing: const Icon(Icons.chevron_right),
+              subtitle: const Text('GPL-3.0-or-later y avisos de terceros'),
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (context) => Scaffold(
+                    appBar: AppBar(title: const Text('Licencias')),
+                    body: SafeArea(
+                      child: SettingsList(
+                        children: [
+                          SettingsSection(
+                            title: 'Documentos',
+                            children: [
+                              for (final (title, file) in [
+                                ('Licencia de RP Music', 'LICENSE'),
+                                (
+                                  'Avisos de terceros',
+                                  'THIRD_PARTY_NOTICES.md',
+                                ),
+                              ])
+                                ListTile(
+                                  leading: const SettingsIcon(
+                                    Icons.description_outlined,
+                                  ),
+                                  title: Text(title),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: () => showDialog<void>(
+                                    context: context,
+                                    builder: (_) => AlertDialog(
+                                      title: Text(title),
+                                      scrollable: true,
+                                      content: FutureBuilder<String>(
+                                        future: rootBundle.loadString(file),
+                                        builder: (_, snapshot) =>
+                                            snapshot.hasError
+                                            ? const Text(
+                                                'No se pudo leer el documento.',
+                                              )
+                                            : SelectableText(
+                                                snapshot.data ?? 'Cargando…',
+                                              ),
                                       ),
-                              ),
-                            ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ],
     );

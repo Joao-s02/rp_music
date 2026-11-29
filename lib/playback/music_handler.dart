@@ -609,10 +609,18 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   final List<int> _previousTracks = [], _forwardTracks = [];
   int? _loadedEntry;
   bool _shuffle = false;
+  int? _shuffledSelection;
   bool get shuffle => _shuffle;
   set shuffle(bool value) {
     if (value == _shuffle) return;
     _shuffle = value;
+    if (!value &&
+        index == 0 &&
+        _entries.firstOrNull == _shuffledSelection &&
+        _shuffledSelection != null) {
+      _restoreSelectionPosition();
+    }
+    _shuffledSelection = null;
     _arrangePending();
     _queueChanged();
   }
@@ -627,6 +635,25 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       final position = _entries.indexOf(entry);
       if (position >= 0) yield tracks[position];
     }
+  }
+
+  void _restoreSelectionPosition() {
+    final current = _entries.first;
+    final originalIndex = _originalOrder.indexOf(current);
+    if (originalIndex <= 0) return;
+    final earlier = _originalOrder
+        .take(originalIndex)
+        .where((entry) => !_playNext.contains(entry))
+        .toList();
+    if (earlier.isEmpty) return;
+    final byEntry = Map<int, Track>.fromIterables(_entries, tracks);
+    final earlierEntries = earlier.toSet();
+    _entries = [
+      ...earlier,
+      ..._entries.where((entry) => !earlierEntries.contains(entry)),
+    ];
+    tracks = List.unmodifiable(_entries.map((entry) => byEntry[entry]!));
+    index = earlier.length;
   }
 
   void _arrangePending() {
@@ -1130,6 +1157,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
                 .every((i) => source[i].id == tracks[i].id));
     if (sameQueue && !preserveQueue) tracks = List.unmodifiable(source);
     if (!sameQueue) {
+      _shuffledSelection = null;
       _queueGeneration++;
       _previousTracks.clear();
       _forwardTracks.clear();
@@ -1153,6 +1181,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
         ...order.map((id) => pending[id]!),
       ]);
       _entries = [_entries[selected], ...order];
+      _shuffledSelection = _entries.first;
       index = 0;
     }
     final track = tracks[index];
@@ -1324,6 +1353,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
 
   Future<void> restartQueue({bool autoplay = true}) {
     if (_shuttingDown || tracks.isEmpty) return Future.value();
+    _shuffledSelection = null;
     if (shuffle && tracks.length > 1) {
       final lastId = index >= 0 ? tracks[index].id : null;
       final order = List<int>.generate(tracks.length, (i) => i)..shuffle();
@@ -1410,6 +1440,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       'playNext': _playNext.toList(),
       'positionMs': (position ?? player.position).inMilliseconds,
       'shuffle': shuffle,
+      'shuffledSelection': _shuffledSelection,
       'repeat': repeat,
       'repeatMode': repeatMode.name,
       'previous': List<int>.of(_previousTracks),
@@ -1475,6 +1506,18 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
         _playNext.addAll(
           pinned.whereType<int>().where(availableEntries.containsKey),
         );
+      }
+      final shuffledSelection = saved['shuffledSelection'];
+      if (shuffledSelection is int &&
+          availableEntries.containsKey(shuffledSelection)) {
+        _shuffledSelection = shuffledSelection;
+      } else if (!saved.containsKey('shuffledSelection') &&
+          stored != null &&
+          shuffle &&
+          selected == 0 &&
+          _entries.first != _originalOrder.first) {
+        // Older sessions did not record the entry used to start shuffle.
+        _shuffledSelection = _entries.first;
       }
       if (stored == null && shuffle) {
         index = selected;

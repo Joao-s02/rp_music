@@ -50,6 +50,7 @@ class _LyricsViewState extends State<LyricsView> {
   }
 
   bool scene = false, chrome = true, following = true;
+  bool locked = false;
   Lyrics? lyrics;
   Future<Uint8List?>? cover;
   String? trackId, error;
@@ -159,6 +160,21 @@ class _LyricsViewState extends State<LyricsView> {
     return null;
   }
 
+  Widget lockButton() => IconButton(
+    tooltip: locked ? 'Desbloquear letra' : 'Bloquear letra',
+    isSelected: locked,
+    icon: const Icon(Icons.lock_open_rounded),
+    selectedIcon: const Icon(Icons.lock_rounded),
+    onPressed: () => setState(() {
+      locked = !locked;
+      if (locked) {
+        following = true;
+        active = -2;
+        headerHidden = false;
+      }
+    }),
+  );
+
   Widget synchronized(Duration position) {
     final selected = lyrics!.activeAt(position);
     if (selected != active) {
@@ -189,9 +205,11 @@ class _LyricsViewState extends State<LyricsView> {
       children: [
         NotificationListener<UserScrollNotification>(
           onNotification: (event) {
-            if (event.direction != ScrollDirection.idle && following) {
+            if (!locked &&
+                event.direction != ScrollDirection.idle &&
+                following) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) setState(() => following = false);
+                if (mounted && !locked) setState(() => following = false);
               });
             }
             return false;
@@ -211,7 +229,9 @@ class _LyricsViewState extends State<LyricsView> {
             ).createShader(rect),
             child: SingleChildScrollView(
               controller: scroll,
-              physics: const AlwaysScrollableScrollPhysics(),
+              physics: locked
+                  ? const NeverScrollableScrollPhysics()
+                  : const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 48, 16, 100),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -245,9 +265,12 @@ class _LyricsViewState extends State<LyricsView> {
                                   ? position
                                   : Duration.zero,
                               active: i == selected,
+                              blurInactive: following && selected >= 0,
                             ),
-                            onTap: () =>
-                                widget.audio.seek(lyrics!.lines[i].time),
+                            onTap: locked
+                                ? null
+                                : () =>
+                                      widget.audio.seek(lyrics!.lines[i].time),
                           ),
                         ),
                       ),
@@ -311,6 +334,7 @@ class _LyricsViewState extends State<LyricsView> {
         scrolledUnderElevation: 0,
         title: const Text('Letras'),
         actions: [
+          if (timed) lockButton(),
           if (timed)
             IconButton(
               tooltip: 'Abrir escena',
@@ -400,6 +424,7 @@ class _LyricsViewState extends State<LyricsView> {
                                         Icons.fullscreen_exit_rounded,
                                       ),
                                     ),
+                                    lockButton(),
                                     const Spacer(),
                                     const Flexible(
                                       child: Text(
@@ -462,7 +487,8 @@ class _LyricsViewState extends State<LyricsView> {
                       )
                     : NotificationListener<UserScrollNotification>(
                         onNotification: (event) {
-                          if (event.depth == 0 &&
+                          if ((!timed || !locked) &&
+                              event.depth == 0 &&
                               event.metrics.axis == Axis.vertical &&
                               event.direction != ScrollDirection.idle) {
                             final hide =

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'update_controller.dart';
 import '../app/app_version.dart';
+import '../app/settings_section.dart';
 
 Future<void> showUpdateDialog(
   BuildContext context,
@@ -168,109 +169,45 @@ class UpdateSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: updates,
-    builder: (context, _) => Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Actualizaciones',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const Text(
-              'La música funciona sin internet. Las consultas de versión son opcionales.',
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Buscar automáticamente'),
-              subtitle: const Text(
-                'Como máximo una vez al día, sin retrasar el inicio.',
-              ),
-              value: updates.automatic,
-              onChanged: updates.setAutomatic,
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Incluir versiones de prueba'),
-              value: updates.previews,
-              onChanged: updates.downloading ? null : updates.setPreviews,
-            ),
-            FilledButton.tonalIcon(
-              onPressed: updates.checking || updates.downloading
-                  ? null
-                  : () => updates.check(manual: true),
-              icon: const Icon(Icons.system_update),
-              label: Text(
-                updates.checking ? 'Consultando…' : 'Buscar actualizaciones',
-              ),
-            ),
-            if (updates.message != null) Text(updates.message!),
-            if (updates.available case final release?) ...[
-              const Divider(),
-              OutlinedButton.icon(
-                onPressed: () =>
-                    showUpdateDialog(context, updates, beforeInstall),
-                icon: const Icon(Icons.system_update),
-                label: const Text('Ver actualización'),
-              ),
-              Text(release.tag, style: Theme.of(context).textTheme.titleMedium),
-              Text(
-                '${(release.size / (1024 * 1024)).toStringAsFixed(1)} MB · ${updates.android ? 'Android' : 'Windows'}',
-              ),
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: const Text('Novedades'),
-                children: [SelectableText(release.notes)],
-              ),
-              if (updates.downloading) ...[
-                LinearProgressIndicator(value: updates.progress),
-                TextButton(
-                  onPressed: updates.cancelDownload,
-                  child: const Text('Cancelar descarga'),
-                ),
-              ] else if (updates.manualAndroidUpdates)
-                FilledButton.icon(
-                  onPressed: updates.openRelease,
-                  icon: const Icon(Icons.open_in_browser),
-                  label: const Text('Descargar desde la web'),
-                )
-              else if (updates.downloaded != null)
-                FilledButton.icon(
-                  onPressed: updates.installing
-                      ? null
-                      : () async {
-                          if (updates.android) {
-                            await beforeInstall();
-                            await updates.install();
-                          } else {
-                            await updates.revealDownload();
-                          }
-                        },
-                  icon: const Icon(Icons.install_mobile),
-                  label: Text(
-                    updates.android
-                        ? 'Instalar actualización'
-                        : 'Mostrar ZIP descargado',
-                  ),
-                )
-              else
-                FilledButton.icon(
-                  onPressed: updates.download,
-                  icon: const Icon(Icons.download),
-                  label: Text('Descargar actualización'),
-                ),
-              if (updates.android && !updates.manualAndroidUpdates)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Android puede pedir autorización para instalar desde RP Music. La instalación reinicia la app.',
-                  ),
-                ),
-            ],
-          ],
+    builder: (context, _) => SettingsSection(
+      title: 'Actualizaciones',
+      children: [
+        SwitchListTile(
+          secondary: const SettingsIcon(Icons.schedule_outlined),
+          title: const Text('Buscar automáticamente'),
+          value: updates.automatic,
+          onChanged: updates.setAutomatic,
         ),
-      ),
+        SwitchListTile(
+          secondary: const SettingsIcon(Icons.science_outlined),
+          title: const Text('Incluir versiones de prueba'),
+          value: updates.previews,
+          onChanged: updates.downloading ? null : updates.setPreviews,
+        ),
+        ListTile(
+          leading: const SettingsIcon(Icons.system_update_outlined),
+          title: Text(
+            updates.checking ? 'Consultando…' : 'Buscar actualizaciones',
+          ),
+          subtitle: updates.message == null ? null : Text(updates.message!),
+          enabled: !updates.checking && !updates.downloading,
+          onTap: updates.checking || updates.downloading
+              ? null
+              : () => updates.check(manual: true),
+        ),
+        if (updates.available case final release?)
+          ListTile(
+            leading: const SettingsIcon(Icons.download_outlined),
+            title: const Text('Ver actualización'),
+            subtitle: Text(
+              updates.downloading
+                  ? 'Descargando ${(updates.progress * 100).round()} %'
+                  : release.tag,
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showUpdateDialog(context, updates, beforeInstall),
+          ),
+      ],
     ),
   );
 }
