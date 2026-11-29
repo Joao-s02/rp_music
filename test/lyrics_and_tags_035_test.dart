@@ -9,6 +9,8 @@ import 'package:rp_music/data/download_tags.dart';
 import 'package:rp_music/data/embedded_lyrics.dart';
 import 'package:rp_music/data/music_files.dart';
 import 'package:rp_music/domain/lyrics.dart';
+import 'package:rp_music/domain/track.dart';
+import 'package:rp_music/lyrics/lyrics_controller.dart';
 
 Uint8List box(String name, List<int> body) => Uint8List.fromList([
   ...(ByteData(4)..setUint32(0, body.length + 8)).buffer.asUint8List(),
@@ -33,6 +35,27 @@ void main() {
   });
   tearDown(() async {
     await root.delete(recursive: true);
+  });
+
+  test('la importación se ofrece solo si no hay letra incrustada', () async {
+    final files = ReadOnlyFiles();
+    final controller = LyricsController(root, files);
+    addTearDown(controller.dispose);
+    const embedded = Track(id: '/embedded.mp3', title: 'Primera', folder: '.');
+    const external = Track(id: '/external.mp3', title: 'Segunda', folder: '.');
+
+    files.text = 'Letra incrustada sin tiempos';
+    final reading = controller.ensure(embedded);
+    expect(controller.canImport(embedded.id), isFalse);
+    await reading;
+    expect(controller.canImport(embedded.id), isFalse);
+
+    files.text = null;
+    await controller.ensure(external);
+    expect(controller.canImport(external.id), isTrue);
+    await controller.save(external.id, '[00:01]Letra importada');
+    expect(controller.canImport(external.id), isTrue);
+    expect(controller.canImport(embedded.id), isFalse);
   });
 
   test(

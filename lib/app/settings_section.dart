@@ -93,3 +93,67 @@ class SettingsIcon extends StatelessWidget {
     );
   }
 }
+
+class SettingsChoice<T extends Object> extends StatelessWidget {
+  const SettingsChoice({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final T value;
+  final Map<T, String> options;
+  final ValueChanged<T> onChanged;
+
+  Future<void> _open(BuildContext context) async {
+    final picked = await showModalBottomSheet<T>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: Theme.of(sheet).textTheme.titleMedium,
+                  ),
+                ),
+              ),
+              for (final option in options.entries)
+                ListTile(
+                  title: Text(option.value),
+                  selected: option.key == value,
+                  trailing: option.key == value
+                      ? const Icon(Icons.check_rounded)
+                      : null,
+                  onTap: () => Navigator.pop(sheet, option.key),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (context.mounted && picked != null && picked != value) {
+      onChanged(picked);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: SettingsIcon(icon),
+    title: Text(title),
+    subtitle: Text(options[value]!),
+    trailing: const Icon(Icons.expand_more_rounded),
+    onTap: () => _open(context),
+  );
+}

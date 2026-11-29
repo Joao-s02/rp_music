@@ -65,6 +65,7 @@ Future<void> main() async {
     final updates = UpdateController(
       LocalStore(Directory('${directory.path}/v2'), baseName: 'updates'),
     );
+    await controller.initialize();
     runApp(
       MusicApp(
         library: controller,
@@ -73,11 +74,8 @@ Future<void> main() async {
         updates: updates,
       ),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      notifications?.request(firstLaunch: true);
-    });
+    unawaited(notifications?.refresh());
     unawaited(updates.initialize());
-    await controller.initialize();
     for (final name in [
       'extensions.json',
       'extensions.backup.json',

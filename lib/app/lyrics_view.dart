@@ -94,10 +94,14 @@ class _LyricsViewState extends State<LyricsView> {
     });
   }
 
-  Future<void> import() async {
-    setState(() => fetching = false);
+  bool get canImport {
     final id = trackId;
-    if (id == null) return;
+    return id != null && (widget.controller?.canImport(id) ?? true);
+  }
+
+  Future<void> import() async {
+    final id = trackId;
+    if (id == null || !canImport) return;
     final current = ++generation;
     try {
       final picked = await FilePicker.pickFile(
@@ -120,7 +124,7 @@ class _LyricsViewState extends State<LyricsView> {
       if (text.trim().isEmpty) {
         throw const FormatException('El archivo está vacío.');
       }
-      if (!mounted || current != generation) return;
+      if (!mounted || current != generation || !canImport) return;
       if (widget.controller != null) {
         await widget.controller!.save(id, text);
         if (mounted && current == generation) setLyrics(value);
@@ -346,11 +350,12 @@ class _LyricsViewState extends State<LyricsView> {
               }),
               icon: const Icon(Icons.fullscreen_rounded),
             ),
-          IconButton(
-            tooltip: 'Importar LRC o TXT',
-            onPressed: item == null ? null : import,
-            icon: const Icon(Icons.file_open_outlined),
-          ),
+          if (canImport)
+            IconButton(
+              tooltip: 'Importar LRC o TXT',
+              onPressed: import,
+              icon: const Icon(Icons.file_open_outlined),
+            ),
         ],
       );
       return Scaffold(
@@ -557,21 +562,25 @@ class _LyricsViewState extends State<LyricsView> {
                                         child: Column(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            const Text(
-                                              'Se muestran letras incrustadas o guardadas. Importa un archivo LRC o TXT.',
+                                            Text(
+                                              canImport
+                                                  ? 'Importa una letra en formato LRC o TXT.'
+                                                  : fetching
+                                                  ? 'Buscando letra…'
+                                                  : 'No hay letra disponible.',
                                             ),
-                                            const SizedBox(height: 16),
-                                            FilledButton.icon(
-                                              onPressed: item == null
-                                                  ? null
-                                                  : import,
-                                              icon: const Icon(
-                                                Icons.file_open_outlined,
+                                            if (canImport) ...[
+                                              const SizedBox(height: 16),
+                                              FilledButton.icon(
+                                                onPressed: import,
+                                                icon: const Icon(
+                                                  Icons.file_open_outlined,
+                                                ),
+                                                label: const Text(
+                                                  'Importar letra',
+                                                ),
                                               ),
-                                              label: const Text(
-                                                'Importar letra',
-                                              ),
-                                            ),
+                                            ],
                                           ],
                                         ),
                                       ),

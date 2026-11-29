@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:rp_music/app/library_controller.dart';
 import 'package:rp_music/app/music_app.dart';
+import 'package:rp_music/app/interface_scale.dart';
 import 'package:rp_music/data/local_store.dart';
 import 'package:rp_music/data/music_files.dart';
 import 'package:rp_music/domain/track.dart';
@@ -151,6 +152,44 @@ class FakePlayer implements AudioPlayer {
 }
 
 void main() {
+  testWidgets('la escala cambia el espacio lógico y conserva los toques', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const target = ValueKey('scaled-target');
+    var taps = 0;
+    for (final scale in [.85, 1.0, 1.2]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (_, child) => InterfaceScale(scale: scale, child: child!),
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomRight,
+              child: TextButton(
+                key: target,
+                onPressed: () => taps++,
+                child: const Text('Acción'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final button = find.byKey(target);
+      expect(
+        MediaQuery.sizeOf(tester.element(button)).width,
+        closeTo(360 / scale, .01),
+      );
+      expect(tester.getBottomRight(button).dx, closeTo(360, .01));
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+    expect(taps, 3);
+    expect(tester.takeException(), isNull);
+  });
   const tracks = [
     Track(id: 'C:/music/uno.mp3', title: 'Uno', folder: '.'),
     Track(id: 'C:/music/dos.mp3', title: 'Dos', folder: '.'),
@@ -523,9 +562,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Apariencia'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(DropdownButton<bool>));
+      await tester.tap(find.text('Vista de listas'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Tarjetas').last);
+      final sheet = find.byType(BottomSheet);
+      expect(sheet, findsOneWidget);
+      expect(
+        find.descendant(of: sheet, matching: find.byIcon(Icons.check_rounded)),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.descendant(of: sheet, matching: find.text('Tarjetas')),
+      );
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();

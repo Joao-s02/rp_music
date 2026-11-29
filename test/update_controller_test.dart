@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:rp_music/updates/update_widgets.dart';
 import 'package:rp_music/updates/update_controller.dart';
 import 'package:rp_music/data/local_store.dart';
+
 import 'playback_and_ui_test.dart' show MemoryStore;
 
 Map<String, dynamic> fixture({
@@ -315,33 +316,61 @@ void main() {
       updates.dispose();
     },
   );
-  test(
-    'sin internet automático es silencioso y respeta la espera diaria',
-    () async {
-      var calls = 0;
+  test('cada arranque consulta incluso con una fecha guardada hoy', () async {
+    final store = LocalStore(temp);
+    await store.save({
+      'automatic': true,
+      'lastCheck': DateTime.now().toUtc().toIso8601String(),
+      'skipped': 'v9.0.0-alpha.1',
+    });
+    var calls = 0;
+    for (var launch = 0; launch < 2; launch++) {
       final updater = UpdateController(
-        LocalStore(temp),
+        store,
         platform: FakePlatform(temp),
         android: true,
         clientFactory: () {
           calls++;
-          return FakeClient(FakeResponse([]), offline: true);
+          return FakeClient(
+            FakeResponse([
+              utf8.encode(jsonEncode([fixture()])),
+            ]),
+          );
         },
       );
-      await updater.check();
-      expect(updater.message, isNull);
-      expect(updater.checking, false);
-      await updater.check();
-      expect(calls, 1);
-      await updater.check(manual: true);
-      expect(calls, 2);
-      expect(updater.message, contains('conexión'));
-      await updater.setAutomatic(false);
-      final saved = await LocalStore(temp).load();
-      expect(saved['automatic'], false);
+      await updater.initialize();
+      expect(updater.available?.tag, 'v9.0.0-alpha.1');
+      expect(updater.noticeSerial, 1);
       updater.dispose();
-    },
-  );
+    }
+    expect(calls, 2);
+  });
+
+  test('sin internet la consulta automática es silenciosa', () async {
+    var calls = 0;
+    final updater = UpdateController(
+      LocalStore(temp),
+      platform: FakePlatform(temp),
+      android: true,
+      clientFactory: () {
+        calls++;
+        return FakeClient(FakeResponse([]), offline: true);
+      },
+    );
+    await updater.check();
+    expect(updater.message, isNull);
+    expect(updater.checking, false);
+    expect(calls, 1);
+    await updater.check(manual: true);
+    expect(calls, 2);
+    expect(updater.message, contains('conexión'));
+    await updater.setAutomatic(false);
+    final saved = await LocalStore(temp).load();
+    expect(saved['automatic'], false);
+    await updater.check();
+    expect(calls, 2);
+    updater.dispose();
+  });
   for (final corrupt in [false, true]) {
     test(
       'descarga ${corrupt ? 'corrupta se elimina' : 'válida se verifica antes de instalar'}',

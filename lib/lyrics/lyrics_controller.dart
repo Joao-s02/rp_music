@@ -18,7 +18,7 @@ class LyricsController extends ChangeNotifier {
   final values = <String, Lyrics>{};
   final errors = <String, String>{};
   final pending = <String, Future<Lyrics?>>{};
-  final _checked = <String, String>{};
+  final _checked = <String, ({String key, bool embedded})>{};
   final _revisions = <String, int>{};
   StreamSubscription<dynamic>? _subscription;
   bool _closed = false;
@@ -66,11 +66,14 @@ class LyricsController extends ChangeNotifier {
     }
   }
 
+  bool canImport(String id) =>
+      !pending.containsKey(id) && _checked[id]?.embedded == false;
+
   Future<Lyrics?> ensure(Track track) {
     final existing = pending[track.id];
     if (existing != null) return existing;
     final key = '${track.modifiedMs}:${track.size}';
-    if (_checked[track.id] == key) return Future.value(values[track.id]);
+    if (_checked[track.id]?.key == key) return Future.value(values[track.id]);
     values.remove(track.id);
     final task = _load(track, key);
     pending[track.id] = task;
@@ -116,7 +119,7 @@ class LyricsController extends ChangeNotifier {
       }
     }
     if ((_revisions[id] ?? 0) != revision) return values[id];
-    _checked[id] = key;
+    _checked[id] = (key: key, embedded: embedded != null);
     final value = embedded?.lines.isNotEmpty == true
         ? embedded
         : imported?.lines.isNotEmpty == true

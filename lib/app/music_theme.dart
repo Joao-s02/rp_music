@@ -6,8 +6,10 @@ ThemeData musicTheme(
   Brightness brightness,
   int? accent, {
   MusicAppearance? appearance,
+  bool amoled = false,
 }) {
   final dark = brightness == Brightness.dark;
+  final pureBlack = dark && amoled;
   var colors = ColorScheme.fromSeed(
     seedColor: Color(appearance?.accent ?? accent ?? 0xff47efe0),
     brightness: brightness,
@@ -42,6 +44,17 @@ ThemeData musicTheme(
     surfaceContainerLow: palette['surfaceContainerLow'],
     surfaceContainerLowest: palette['surfaceContainerLowest'],
   );
+  if (pureBlack) {
+    colors = colors.copyWith(
+      surface: Colors.black,
+      surfaceDim: Colors.black,
+      surfaceContainerLowest: Colors.black,
+      surfaceContainerLow: const Color(0xff101114),
+      surfaceContainer: const Color(0xff17191e),
+      surfaceContainerHigh: const Color(0xff22252b),
+      surfaceContainerHighest: const Color(0xff2c3037),
+    );
+  }
   final base = ThemeData(
     colorScheme: colors,
     fontFamily: 'Inter',
@@ -50,7 +63,7 @@ ThemeData musicTheme(
   return base.copyWith(
     extensions: [?appearance],
     scaffoldBackgroundColor:
-        appearance?.images.containsKey('background') == true
+        !pureBlack && appearance?.images.containsKey('background') == true
         ? Colors.transparent
         : colors.surface,
     textTheme: base.textTheme.copyWith(

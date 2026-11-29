@@ -1,5 +1,7 @@
 # Guía de uso
 
+Al instalar RP Music por primera vez, la bienvenida te guía para elegir la carpeta de música y conocer los controles. En Android también puedes activar las notificaciones de reproducción. Puedes dejar estas opciones para más adelante.
+
 ## Compartir una canción en Android
 
 Abre la canción en el reproductor, pulsa **⋮ → Compartir canción** y elige una aplicación en el selector de Android. RP Music entrega el archivo original de la canción local a la aplicación elegida.
@@ -31,6 +33,12 @@ En el ecualizador, abre **Perfiles guardados** y toca un nombre para aplicarlo. 
 En la cola, desliza hacia la izquierda una canción de **A continuación** para quitarla. Pulsa **Deshacer** en el aviso para recuperar su turno.
 
 En **Ajustes**, abre la categoría que quieras cambiar. **Reproducción** reúne repetición, fundido y ReplayGain. **Biblioteca** reúne carpeta y permisos. **Acerca de RP Music** muestra la versión y las actualizaciones.
+
+Con **Buscar al iniciar la app** activado, RP Music comprueba las actualizaciones cada vez que arranca desde cero. Si pospones una actualización que sigue disponible, el aviso podrá aparecer en el siguiente arranque.
+
+Puedes desactivar la transición entre pestañas en **Ajustes → Apariencia → Animar cambios de pestaña**.
+
+En **Ajustes → Apariencia → Personalización → Tamaño de la interfaz**, elige una escala entre 85 % y 120 %. El cambio se aplica al soltar el control. Usa el icono de restablecimiento para volver al 100 %.
 
 ## Recuperación de biblioteca (A01), incluida en 0.3.18
 

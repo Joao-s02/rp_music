@@ -29,6 +29,8 @@ import '../themes/theme_library.dart';
 import 'empty_library.dart';
 import 'about_view.dart';
 import 'settings_section.dart';
+import 'interface_scale.dart';
+import 'welcome_view.dart';
 import '../platform/playback_diagnostics.dart';
 import '../updates/update_controller.dart';
 import '../updates/update_widgets.dart';
@@ -57,15 +59,25 @@ class MusicApp extends StatelessWidget {
         title: 'RP Music',
         debugShowCheckedModeBanner: false,
         theme: musicTheme(Brightness.light, null, appearance: theme),
-        darkTheme: musicTheme(Brightness.dark, null, appearance: theme),
-        themeMode: library.dark ? ThemeMode.dark : ThemeMode.light,
-        builder: (context, child) => ThemeBackdrop(child: child!),
-        home: MusicHome(
-          library: library,
-          audio: audio,
-          notifications: notifications,
-          updates: updates,
+        darkTheme: musicTheme(
+          Brightness.dark,
+          null,
+          appearance: theme,
+          amoled: library.amoled,
         ),
+        themeMode: library.dark ? ThemeMode.dark : ThemeMode.light,
+        builder: (context, child) => InterfaceScale(
+          scale: library.interfaceScalePercent / 100,
+          child: ThemeBackdrop(child: child!),
+        ),
+        home: library.needsWelcome
+            ? WelcomeView(library: library, notifications: notifications)
+            : MusicHome(
+                library: library,
+                audio: audio,
+                notifications: notifications,
+                updates: updates,
+              ),
       );
     },
   );
@@ -87,7 +99,24 @@ class MusicHome extends StatefulWidget {
   State<MusicHome> createState() => _MusicHomeState();
 }
 
-class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
+class _MusicHomeState extends State<MusicHome>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  late final _tabTransition = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
+  late final _tabProgress = _tabTransition.drive(
+    CurveTween(curve: Curves.easeOutCubic),
+  );
+  late final _tabOpacity = _tabProgress.drive(Tween(begin: .76, end: 1.0));
+  late final _tabOffset = _tabProgress.drive(
+    Tween(begin: const Offset(0, .012), end: Offset.zero),
+  );
+
+  bool get _animateTabs =>
+      library.animateTabChanges && !MediaQuery.disableAnimationsOf(context);
+
   int page = 0;
   bool hideNavigation = false;
   int view = 0;
@@ -159,6 +188,7 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _tabTransition.dispose();
     WidgetsBinding.instance.removeObserver(this);
     library.removeListener(_watchLibraryScan);
     _navigationTimer?.cancel();
@@ -184,6 +214,13 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
     _navigationTimer?.cancel();
     searchFocus.unfocus();
     hideNavigation = false;
+    if (page != value) {
+      if (_animateTabs) {
+        _tabTransition.forward(from: 0);
+      } else {
+        _tabTransition.value = 1;
+      }
+    }
     page = value;
     group = null;
   });
@@ -194,6 +231,7 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
     search.clear();
     searchFocus.unfocus();
     setState(() {
+      _tabTransition.value = 1;
       page = 0;
       view = 1;
       group = track.albumKey;
@@ -441,21 +479,33 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
                         onNotification: desktop || page >= 3
                             ? null
                             : onContentScroll,
-                        child: switch (page) {
-                          0 => libraryView(),
-                          1 => trackList(
-                            library.tracks
-                                .where(
-                                  (t) =>
-                                      library.favorites.contains(t.id) &&
-                                      matchesSearch(t),
-                                )
-                                .toList(),
-                            empty: 'Tus canciones favoritas aparecerán aquí.',
+                        child: ClipRect(
+                          child: FadeTransition(
+                            opacity: _animateTabs
+                                ? _tabOpacity
+                                : const AlwaysStoppedAnimation(1.0),
+                            child: SlideTransition(
+                              position: _animateTabs
+                                  ? _tabOffset
+                                  : const AlwaysStoppedAnimation(Offset.zero),
+                              child: switch (page) {
+                                0 => libraryView(),
+                                1 => trackList(
+                                  library.tracks
+                                      .where(
+                                        (t) =>
+                                            library.favorites.contains(t.id) &&
+                                            matchesSearch(t),
+                                      )
+                                      .toList(),
+                                  empty: 'Tus canciones favoritas aparecerán aquí.',
+                                ),
+                                2 => playlistView(),
+                                _ => settingsView(),
+                              },
+                            ),
                           ),
-                          2 => playlistView(),
-                          _ => settingsView(),
-                        },
+                        ),
                       ),
                     ),
                     if (!keyboard)
@@ -1888,20 +1938,16 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
             ),
           ),
         ),
-        ListTile(
-          leading: const SettingsIcon(Icons.view_list_outlined),
-          title: const Text('Vista de listas'),
-          subtitle: DropdownButton<bool>(
-            isExpanded: true,
-            value: library.playlistGrid,
-            onChanged: (value) {
-              if (value != null) library.setPlaylistGrid(value);
-            },
-            items: const [
-              DropdownMenuItem(value: false, child: Text('Lista')),
-              DropdownMenuItem(value: true, child: Text('Tarjetas')),
-            ],
-          ),
+        InterfaceScaleSetting(
+          percent: library.interfaceScalePercent,
+          onChanged: library.setInterfaceScalePercent,
+        ),
+        SettingsChoice<bool>(
+          icon: Icons.view_list_outlined,
+          title: 'Vista de listas',
+          value: library.playlistGrid,
+          options: const {false: 'Lista', true: 'Tarjetas'},
+          onChanged: library.setPlaylistGrid,
         ),
         SwitchListTile(
           secondary: const SettingsIcon(Icons.dark_mode_outlined),
@@ -1909,6 +1955,22 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
 
           value: library.dark,
           onChanged: library.setDark,
+        ),
+        SwitchListTile(
+          secondary: const SettingsIcon(Icons.contrast_rounded),
+          title: const Text('Negro AMOLED'),
+          subtitle: const Text('Usa un fondo negro puro con el tema oscuro.'),
+          value: library.dark && library.amoled,
+          onChanged: library.dark ? library.setAmoled : null,
+        ),
+        SwitchListTile(
+          secondary: const SettingsIcon(Icons.motion_photos_on_outlined),
+          title: const Text('Animar cambios de pestaña'),
+          subtitle: const Text(
+            'Transición suave al usar la barra de navegación.',
+          ),
+          value: library.animateTabChanges,
+          onChanged: library.setAnimateTabChanges,
         ),
       ],
     ),
@@ -1933,32 +1995,17 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
     SettingsSection(
       title: 'Cola',
       children: [
-        ListTile(
-          leading: const SettingsIcon(Icons.repeat_rounded),
-          title: const Text('Repetición'),
-          subtitle: DropdownButton<AudioServiceRepeatMode>(
-            isExpanded: true,
-            value: audio.repeatMode,
-            items: const [
-              DropdownMenuItem(
-                value: AudioServiceRepeatMode.none,
-                child: Text('Desactivada'),
-              ),
-              DropdownMenuItem(
-                value: AudioServiceRepeatMode.all,
-                child: Text('Toda la cola'),
-              ),
-              DropdownMenuItem(
-                value: AudioServiceRepeatMode.one,
-                child: Text('Una canción'),
-              ),
-            ],
-            onChanged: (mode) {
-              if (mode != null) {
-                redraw(() => unawaited(audio.setRepeatMode(mode)));
-              }
-            },
-          ),
+        SettingsChoice<AudioServiceRepeatMode>(
+          icon: Icons.repeat_rounded,
+          title: 'Repetición',
+          value: audio.repeatMode,
+          options: const {
+            AudioServiceRepeatMode.none: 'Desactivada',
+            AudioServiceRepeatMode.all: 'Toda la cola',
+            AudioServiceRepeatMode.one: 'Una canción',
+          },
+          onChanged: (mode) =>
+              redraw(() => unawaited(audio.setRepeatMode(mode))),
         ),
       ],
     ),
@@ -2007,32 +2054,17 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
     SettingsSection(
       title: 'Volumen',
       children: [
-        ListTile(
-          leading: const SettingsIcon(Icons.volume_up_outlined),
-          title: const Text('Normalización de volumen (ReplayGain)'),
-          subtitle: DropdownButton<ReplayGainMode>(
-            isExpanded: true,
-            value: audio.replayGainMode,
-            items: const [
-              DropdownMenuItem(
-                value: ReplayGainMode.off,
-                child: Text('Desactivada'),
-              ),
-              DropdownMenuItem(
-                value: ReplayGainMode.track,
-                child: Text('Por canción'),
-              ),
-              DropdownMenuItem(
-                value: ReplayGainMode.album,
-                child: Text('Por álbum'),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                redraw(() => unawaited(audio.setReplayGain(value)));
-              }
-            },
-          ),
+        SettingsChoice<ReplayGainMode>(
+          icon: Icons.volume_up_outlined,
+          title: 'Normalización de volumen (ReplayGain)',
+          value: audio.replayGainMode,
+          options: const {
+            ReplayGainMode.off: 'Desactivada',
+            ReplayGainMode.track: 'Por canción',
+            ReplayGainMode.album: 'Por álbum',
+          },
+          onChanged: (mode) =>
+              redraw(() => unawaited(audio.setReplayGain(mode))),
         ),
       ],
     ),

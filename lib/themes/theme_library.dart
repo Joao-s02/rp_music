@@ -310,9 +310,9 @@ class ThemeBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = Theme.of(context)
-        .extension<MusicAppearance>()
-        ?.image('background');
+    final theme = Theme.of(context);
+    if (theme.scaffoldBackgroundColor != Colors.transparent) return child;
+    final provider = theme.extension<MusicAppearance>()?.image('background');
     if (provider == null) return child;
     return Stack(
       fit: StackFit.expand,

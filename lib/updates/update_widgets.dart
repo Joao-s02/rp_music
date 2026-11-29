@@ -174,7 +174,8 @@ class UpdateSettings extends StatelessWidget {
       children: [
         SwitchListTile(
           secondary: const SettingsIcon(Icons.schedule_outlined),
-          title: const Text('Buscar automáticamente'),
+          title: const Text('Buscar al iniciar la app'),
+          subtitle: const Text('Al abrir RP Music desde cero.'),
           value: updates.automatic,
           onChanged: updates.setAutomatic,
         ),

@@ -70,6 +70,29 @@ void expectRecovered(LibraryController library) {
 }
 
 void main() {
+  test('la bienvenida se guarda y respeta instalaciones existentes', () async {
+    final store = MemoryStore(Directory('welcome-test'));
+    final existing = LibraryController(store, MusicFiles());
+    addTearDown(existing.dispose);
+    await existing.initialize();
+    expect(existing.needsWelcome, isFalse);
+
+    store.value = {};
+    final fresh = LibraryController(store, MusicFiles());
+    addTearDown(fresh.dispose);
+    await fresh.initialize();
+    expect(fresh.needsWelcome, isTrue);
+    await fresh.persist();
+    expect(store.value['welcomeComplete'], isFalse);
+    await fresh.completeWelcome();
+    expect(store.value['welcomeComplete'], isTrue);
+    expect(fresh.needsWelcome, isFalse);
+
+    final reopened = LibraryController(store, MusicFiles());
+    addTearDown(reopened.dispose);
+    await reopened.initialize();
+    expect(reopened.needsWelcome, isFalse);
+  });
   late Directory directory;
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('rp_a01_');

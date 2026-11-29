@@ -17,6 +17,9 @@ import '../domain/track_sort.dart';
 import '../themes/theme_library.dart';
 import '../lyrics/lyrics_controller.dart';
 
+const minInterfaceScalePercent = 85;
+const maxInterfaceScalePercent = 120;
+
 class LibraryController extends ChangeNotifier {
   LibraryController(this.store, this.files);
   final LocalStore store;
@@ -26,6 +29,7 @@ class LibraryController extends ChangeNotifier {
   String? _stableRoot;
   String? root;
   bool loading = true;
+  bool needsWelcome = false;
   bool scanning = false;
   bool deleting = false;
   int scanProcessed = 0;
@@ -36,7 +40,10 @@ class LibraryController extends ChangeNotifier {
   List<Track> ordered(Iterable<Track> source) =>
       sortTracks(source, sort, ascending);
   bool dark = true;
+  bool amoled = false;
   bool playlistGrid = false;
+  bool animateTabChanges = true;
+  int interfaceScalePercent = 100;
   bool closeToTray = true;
   bool artistPhotosEnabled = false;
   double volume = 1;
@@ -272,6 +279,10 @@ class LibraryController extends ChangeNotifier {
         TrackSort.title;
     final nextAscending = json['ascending'] as bool? ?? true;
     final nextPlaylistGrid = json['playlistGrid'] as bool? ?? false;
+    final nextAnimateTabChanges = json['animateTabChanges'] as bool? ?? true;
+    final nextInterfaceScale = (json['interfaceScalePercent'] as int? ?? 100)
+        .clamp(minInterfaceScalePercent, maxInterfaceScalePercent)
+        .toInt();
     final nextDark = json['dark'] as bool? ?? true;
     final nextArtistPhotos = json['artistPhotosEnabled'] == true;
     final nextCloseToTray = json['closeToTray'] as bool? ?? true;
@@ -288,7 +299,10 @@ class LibraryController extends ChangeNotifier {
       sort = nextSort;
       ascending = nextAscending;
       dark = nextDark;
+      amoled = json['amoled'] == true;
       playlistGrid = nextPlaylistGrid;
+      animateTabChanges = nextAnimateTabChanges;
+      interfaceScalePercent = nextInterfaceScale;
       artistPhotosEnabled = nextArtistPhotos;
       closeToTray = nextCloseToTray;
       volume = nextVolume;
@@ -298,7 +312,10 @@ class LibraryController extends ChangeNotifier {
   Future<void> initialize() async {
     try {
       VoidCallback? publish;
-      await store.loadValidated((json) => publish = _prepareSnapshot(json));
+      final saved = await store.loadValidated(
+        (json) => publish = _prepareSnapshot(json),
+      );
+      needsWelcome = saved.isEmpty || saved['welcomeComplete'] == false;
       publish?.call();
       _recoveryRequired = false;
     } catch (_) {
@@ -317,6 +334,7 @@ class LibraryController extends ChangeNotifier {
     }
     final snapshot = {
       'schema': 1,
+      'welcomeComplete': !needsWelcome,
       'root': _stableTracks == null ? root : _stableRoot,
       'tracks': (_stableTracks ?? tracks).map((e) => e.toJson()).toList(),
       'favorites': favorites.toList(),
@@ -325,7 +343,10 @@ class LibraryController extends ChangeNotifier {
       'sort': sort.name,
       'ascending': ascending,
       'dark': dark,
+      'amoled': amoled,
       'playlistGrid': playlistGrid,
+      'animateTabChanges': animateTabChanges,
+      'interfaceScalePercent': interfaceScalePercent,
       'closeToTray': closeToTray,
       'artistPhotosEnabled': artistPhotosEnabled,
       'volume': volume,
@@ -336,6 +357,12 @@ class LibraryController extends ChangeNotifier {
       message = 'No se pudieron guardar los cambios en el dispositivo.';
       notifyListeners();
     }
+  }
+
+  Future<void> completeWelcome() async {
+    needsWelcome = false;
+    await persist();
+    notifyListeners();
   }
 
   Future<void> chooseRoot() async {
@@ -606,6 +633,26 @@ class LibraryController extends ChangeNotifier {
 
   Future<void> setPlaylistGrid(bool value) async {
     playlistGrid = value;
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setAnimateTabChanges(bool value) async {
+    animateTabChanges = value;
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setInterfaceScalePercent(int value) async {
+    interfaceScalePercent = value
+        .clamp(minInterfaceScalePercent, maxInterfaceScalePercent)
+        .toInt();
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setAmoled(bool value) async {
+    amoled = value;
     notifyListeners();
     await persist();
   }

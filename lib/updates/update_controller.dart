@@ -218,8 +218,7 @@ class UpdateController extends ChangeNotifier {
   bool _disposed = false, _cancelled = false;
   int noticeSerial = 0;
   double progress = 0;
-  String? message, skipped;
-  DateTime? lastCheck;
+  String? message;
   AppRelease? available;
   File? downloaded;
   Map<String, dynamic> _info = {};
@@ -234,25 +233,16 @@ class UpdateController extends ChangeNotifier {
       final data = await store.load();
       automatic = data['automatic'] as bool? ?? true;
       previews = data['previews'] as bool? ?? true;
-      skipped = data['skipped'] as String?;
-      lastCheck = DateTime.tryParse(data['lastCheck'] as String? ?? '');
     } catch (_) {
       automatic = true;
       previews = true;
-      skipped = null;
-      lastCheck = null;
     }
-    if (!_disposed) unawaited(check());
+    await check();
   }
 
   Future<void> _save() async {
     try {
-      await store.save({
-        'automatic': automatic,
-        'previews': previews,
-        'skipped': skipped,
-        'lastCheck': lastCheck?.toUtc().toIso8601String(),
-      });
+      await store.save({'automatic': automatic, 'previews': previews});
     } catch (_) {
       message = 'No se pudieron guardar las preferencias de actualización.';
     }
@@ -272,14 +262,6 @@ class UpdateController extends ChangeNotifier {
     _notify();
     await _save();
     await check(manual: true);
-  }
-
-  Future<void> skip() async {
-    if (downloading || installing) return;
-    skipped = available?.tag;
-    available = null;
-    _notify();
-    await _save();
   }
 
   Future<HttpClientResponse> _get(HttpClient client, Uri uri) async {
@@ -323,13 +305,7 @@ class UpdateController extends ChangeNotifier {
 
   Future<void> check({bool manual = false}) async {
     if (checking || downloading || installing || _disposed) return;
-    final now = DateTime.now();
-    if (!manual &&
-        (!automatic ||
-            (lastCheck != null &&
-                now.difference(lastCheck!) < const Duration(days: 1)))) {
-      return;
-    }
+    if (!manual && !automatic) return;
     checking = true;
     message = null;
     _notify();
@@ -357,9 +333,7 @@ class UpdateController extends ChangeNotifier {
         arm64: _info['arm64'] == true,
         previews: previews,
         android: android,
-        skipped: manual ? null : skipped,
       );
-      lastCheck = now;
       downloaded = null;
       if (available != null) noticeSerial++;
       if (manual) {
@@ -367,12 +341,8 @@ class UpdateController extends ChangeNotifier {
             ? 'No hay una actualización compatible más reciente en este canal.'
             : 'Actualización disponible: ${available!.tag}';
       }
-      await _save();
     } catch (_) {
       if (manual) message = 'No se pudo consultar GitHub. Revisa tu conexión e inténtalo después.';
-      // Also back off failed automatic requests instead of retrying every launch.
-      lastCheck = now;
-      await _save();
     } finally {
       client.close(force: true);
       checking = false;

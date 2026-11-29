@@ -129,31 +129,42 @@ open class MusicWidget : AppWidgetProvider() {
         private fun render(context: Context, playing: Boolean) {
             val manager = AppWidgetManager.getInstance(context)
             for (provider in providers) for (id in manager.getAppWidgetIds(ComponentName(context, provider))) {
-            val options = manager.getAppWidgetOptions(id)
-            val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
-            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 56)
-            val prefs = context.getSharedPreferences("home_widget", Context.MODE_PRIVATE)
-            val layout = if (provider == ArtworkMusicWidget::class.java && height >= 140) R.layout.music_widget_artwork else if (provider == MusicWidget::class.java && height >= 100) R.layout.music_widget else R.layout.music_widget_compact
-            val views = RemoteViews(context.packageName, layout)
-            views.setViewVisibility(R.id.widget_previous, if (width >= 270) android.view.View.VISIBLE else android.view.View.GONE)
-            views.setViewVisibility(R.id.widget_next, if (width >= 220) android.view.View.VISIBLE else android.view.View.GONE)
-            views.setViewVisibility(R.id.widget_artist, if (height >= 56) android.view.View.VISIBLE else android.view.View.GONE)
-            views.setViewVisibility(R.id.widget_cover, if (width >= 160 || layout == R.layout.music_widget_artwork) android.view.View.VISIBLE else android.view.View.GONE)
-            views.setTextViewText(R.id.widget_title, prefs.getString("title", "Elige tu mÃºsica"))
-            views.setTextViewText(R.id.widget_artist, prefs.getString("artist", "RP Music Â· biblioteca local"))
-            val bitmap = BitmapFactory.decodeFile(java.io.File(context.cacheDir, "home_widget_cover.png").path)
-            if (bitmap != null) views.setImageViewBitmap(R.id.widget_cover, bitmap)
-            else views.setImageViewResource(R.id.widget_cover, R.mipmap.ic_launcher)
-            views.setImageViewResource(R.id.widget_toggle, if (playing) R.drawable.rp_pause else R.drawable.rp_play)
-            views.setContentDescription(R.id.widget_toggle, if (playing) "Pausar" else "Reproducir")
-            for ((id, action) in listOf(R.id.widget_previous to "previous", R.id.widget_toggle to "toggle", R.id.widget_next to "next")) {
-                val intent = Intent(context, MusicWidget::class.java).setAction(CONTROL).putExtra("command", action)
-                views.setOnClickPendingIntent(id, PendingIntent.getBroadcast(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            }
-            val open = PendingIntent.getActivity(context, 900, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            views.setOnClickPendingIntent(R.id.widget_cover, open)
-            views.setOnClickPendingIntent(R.id.widget_title, open)
-            manager.updateAppWidget(id, views)
+                val options = manager.getAppWidgetOptions(id)
+                val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+                val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 56)
+                val prefs = context.getSharedPreferences("home_widget", Context.MODE_PRIVATE)
+                val artwork = provider == ArtworkMusicWidget::class.java && height >= 140
+                val medium = provider != CompactMusicWidget::class.java && width >= 170 && height >= 120
+                val layout = when {
+                    artwork -> R.layout.music_widget_artwork
+                    medium -> R.layout.music_widget_medium
+                    provider == MusicWidget::class.java && width >= 280 && height >= 72 -> R.layout.music_widget
+                    else -> R.layout.music_widget_compact
+                }
+                val views = RemoteViews(context.packageName, layout)
+                fun show(view: Int, visible: Boolean) {
+                    views.setViewVisibility(view, if (visible) android.view.View.VISIBLE else android.view.View.GONE)
+                }
+                show(R.id.widget_previous, width >= if (artwork || medium) 160 else 254)
+                show(R.id.widget_next, width >= if (artwork || medium) 112 else 190)
+                show(R.id.widget_artist, height >= 48)
+                show(R.id.widget_cover, artwork || width >= 160)
+                views.setTextViewText(R.id.widget_title, prefs.getString("title", "Elige tu mÃºsica"))
+                views.setTextViewText(R.id.widget_artist, prefs.getString("artist", "RP Music Â· biblioteca local"))
+                val bitmap = BitmapFactory.decodeFile(java.io.File(context.cacheDir, "home_widget_cover.png").path)
+                if (bitmap != null) views.setImageViewBitmap(R.id.widget_cover, bitmap)
+                else views.setImageViewResource(R.id.widget_cover, R.mipmap.ic_launcher)
+                views.setImageViewResource(R.id.widget_toggle, if (playing) R.drawable.rp_pause else R.drawable.rp_play)
+                views.setContentDescription(R.id.widget_toggle, if (playing) "Pausar" else "Reproducir")
+                for ((id, action) in listOf(R.id.widget_previous to "previous", R.id.widget_toggle to "toggle", R.id.widget_next to "next")) {
+                    val intent = Intent(context, MusicWidget::class.java).setAction(CONTROL).putExtra("command", action)
+                    views.setOnClickPendingIntent(id, PendingIntent.getBroadcast(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                }
+                val open = PendingIntent.getActivity(context, 900, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                views.setOnClickPendingIntent(R.id.widget_cover, open)
+                views.setOnClickPendingIntent(R.id.widget_title, open)
+                views.setOnClickPendingIntent(R.id.widget_artist, open)
+                manager.updateAppWidget(id, views)
             }
         }
     }
