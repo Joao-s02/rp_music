@@ -33,6 +33,24 @@ class MainActivity : AudioServiceActivity() {
         MethodChannel(engine.dartExecutor.binaryMessenger, "rp_music/updates").setMethodCallHandler(updates::handle)
         MethodChannel(engine.dartExecutor.binaryMessenger, "rp_music/system").setMethodCallHandler { call, result ->
             when (call.method) {
+                "openProjectLink" -> {
+                    val url = when (call.argument<String>("destination")) {
+                        "profile" -> "https://github.com/Joao-s02"
+                        "source" -> "https://github.com/Joao-s02/rp_music"
+                        "issues" -> "https://github.com/Joao-s02/rp_music/issues"
+                        else -> null
+                    }
+                    if (url == null) {
+                        result.error("url", "Enlace no permitido", null)
+                    } else {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            result.success(null)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            result.error("browser", "No se pudo abrir el navegador", null)
+                        }
+                    }
+                }
                 "shareTrack" -> {
                     val uri = Uri.parse(call.argument<String>("id").orEmpty())
                     if (uri.scheme != "content" || uri.authority.isNullOrEmpty()) {

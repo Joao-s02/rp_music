@@ -4,6 +4,10 @@ Reproductor local para Android y Windows. Abre tu biblioteca y escucha música s
 
 [Descargas para Android universal, ARM64 y Windows](https://github.com/Joao-s02/rp_music/releases/latest) · [Documentación](docs/README.md)
 
+## RP Music 0.5.4 Beta
+
+Ajustes → Acerca de RP Music reúne la versión, los créditos, los enlaces del proyecto y las licencias.
+
 ## RP Music 0.5.3 Beta
 
 La cola comienza otra vuelta al terminar. Biblioteca admite deslizamientos entre categorías y la cola permite quitar pendientes con un gesto y deshacer. Ajustes se divide en pantallas por categoría y el ecualizador agrupa los perfiles guardados.

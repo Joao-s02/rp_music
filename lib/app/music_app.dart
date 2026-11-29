@@ -27,7 +27,7 @@ import 'library_controller.dart';
 import 'music_theme.dart';
 import '../themes/theme_library.dart';
 import 'empty_library.dart';
-import 'app_version.dart';
+import 'about_view.dart';
 import '../platform/playback_diagnostics.dart';
 import '../updates/update_controller.dart';
 import '../updates/update_widgets.dart';
@@ -1814,10 +1814,7 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
             ? 'Versión de la app'
             : 'Versión y actualizaciones',
         (_, _) => [
-          const ListTile(
-            title: Text('RP Music · $appVersion'),
-            subtitle: Text('Beta'),
-          ),
+          const AboutView(),
           if (widget.updates case final updates?)
             UpdateSettings(updates: updates, beforeInstall: audio.saveSession),
         ],

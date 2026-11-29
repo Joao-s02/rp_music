@@ -698,7 +698,8 @@ void main() {
       await tester.scrollUntilVisible(about, 180);
       await tester.tap(about);
       await tester.pumpAndSettle();
-      expect(find.text('Beta'), findsOneWidget);
+      expect(find.textContaining('· Beta'), findsOneWidget);
+      expect(find.text('@Joao-s02'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(audio.close);
