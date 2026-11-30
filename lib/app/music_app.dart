@@ -1,4 +1,5 @@
 import 'statistics_view.dart';
+import 'statistics_backup_settings.dart';
 import '../data/replay_gain.dart';
 import 'playback_queue.dart';
 import '../artists/artist_portraits.dart';
@@ -30,6 +31,7 @@ import '../themes/theme_library.dart';
 import 'empty_library.dart';
 import 'about_view.dart';
 import 'settings_section.dart';
+import 'profile_view.dart';
 import 'interface_scale.dart';
 import 'welcome_view.dart';
 import '../platform/playback_diagnostics.dart';
@@ -101,7 +103,7 @@ class MusicHome extends StatefulWidget {
 }
 
 class _MusicHomeState extends State<MusicHome>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   late final _tabTransition = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 220),
@@ -115,7 +117,26 @@ class _MusicHomeState extends State<MusicHome>
     Tween(begin: const Offset(0, .012), end: Offset.zero),
   );
 
-  bool get _animateTabs =>
+  late final _categoryTransition = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 230),
+    value: 1,
+  );
+  late final _categoryProgress = _categoryTransition.drive(
+    CurveTween(curve: Curves.easeOutCubic),
+  );
+  late final _categoryOpacity = _categoryProgress.drive(
+    Tween(begin: .72, end: 1.0),
+  );
+  late final _categoryFromRight = _categoryProgress.drive(
+    Tween(begin: const Offset(.055, 0), end: Offset.zero),
+  );
+  late final _categoryFromLeft = _categoryProgress.drive(
+    Tween(begin: const Offset(-.055, 0), end: Offset.zero),
+  );
+  bool _categoryForward = true;
+
+  bool get _fluidAnimations =>
       library.animateTabChanges && !MediaQuery.disableAnimationsOf(context);
 
   int page = 0;
@@ -190,6 +211,7 @@ class _MusicHomeState extends State<MusicHome>
   @override
   void dispose() {
     _tabTransition.dispose();
+    _categoryTransition.dispose();
     WidgetsBinding.instance.removeObserver(this);
     library.removeListener(_watchLibraryScan);
     _navigationTimer?.cancel();
@@ -216,7 +238,8 @@ class _MusicHomeState extends State<MusicHome>
     searchFocus.unfocus();
     hideNavigation = false;
     if (page != value) {
-      if (_animateTabs) {
+      _categoryTransition.value = 1;
+      if (_fluidAnimations) {
         _tabTransition.forward(from: 0);
       } else {
         _tabTransition.value = 1;
@@ -233,6 +256,7 @@ class _MusicHomeState extends State<MusicHome>
     searchFocus.unfocus();
     setState(() {
       _tabTransition.value = 1;
+      _categoryTransition.value = 1;
       page = 0;
       view = 1;
       group = track.albumKey;
@@ -279,6 +303,7 @@ class _MusicHomeState extends State<MusicHome>
 
   void selectGroup(String? value) => setState(() {
     _navigationTimer?.cancel();
+    _categoryTransition.value = 1;
     group = value;
     hideNavigation = false;
   });
@@ -388,7 +413,7 @@ class _MusicHomeState extends State<MusicHome>
                                       children: [
                                         if (page == 0 &&
                                             group == null &&
-                                            library.root != null)
+                                            library.hasLibrary)
                                           libraryViewSelector()
                                         else
                                           Text(
@@ -481,11 +506,11 @@ class _MusicHomeState extends State<MusicHome>
                             : onContentScroll,
                         child: ClipRect(
                           child: FadeTransition(
-                            opacity: _animateTabs
+                            opacity: _fluidAnimations
                                 ? _tabOpacity
                                 : const AlwaysStoppedAnimation(1.0),
                             child: SlideTransition(
-                              position: _animateTabs
+                              position: _fluidAnimations
                                   ? _tabOffset
                                   : const AlwaysStoppedAnimation(Offset.zero),
                               child: switch (page) {
@@ -586,7 +611,7 @@ class _MusicHomeState extends State<MusicHome>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (library.root == null && page == 0) ...[
+          if (!library.hasLibrary && page == 0) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(20),
               child: Image.asset(
@@ -681,10 +706,16 @@ class _MusicHomeState extends State<MusicHome>
     );
   }
 
-  void selectLibraryView(int value) {
+  void selectLibraryView(int value, {bool fromGesture = false}) {
     setState(() {
       _navigationTimer?.cancel();
       hideNavigation = false;
+      if (fromGesture && value != view && _fluidAnimations) {
+        _categoryForward = value > view;
+        _categoryTransition.forward(from: 0);
+      } else {
+        _categoryTransition.value = 1;
+      }
       view = value;
       group = null;
     });
@@ -792,7 +823,7 @@ class _MusicHomeState extends State<MusicHome>
   );
 
   Future<void> openLibraryOptions() async {
-    final hasRoot = library.root != null;
+    final hasRoot = library.hasLibrary;
     final canFilter =
         hasRoot && (view == 0 || view == 4 || (view != 1 && group != null));
     final filter = await showModalBottomSheet<bool>(
@@ -830,6 +861,24 @@ class _MusicHomeState extends State<MusicHome>
       return;
     }
 
+    await showOrderingSheet(
+      title: 'Ordenar canciones',
+      options: trackSortOptions,
+      selected: library.sort,
+      onSelected: library.setSort,
+      ascending: library.ascending,
+      toggleDirection: library.toggleSortDirection,
+    );
+  }
+
+  Future<void> showOrderingSheet<T>({
+    required String title,
+    required List<(T, String, IconData)> options,
+    required T selected,
+    required ValueChanged<T> onSelected,
+    required bool ascending,
+    required VoidCallback toggleDirection,
+  }) async {
     final action = await showModalBottomSheet<VoidCallback>(
       context: context,
       showDragHandle: true,
@@ -842,30 +891,29 @@ class _MusicHomeState extends State<MusicHome>
             children: [
               ListTile(
                 title: Text(
-                  'Ordenar canciones',
+                  title,
                   style: Theme.of(sheet).textTheme.titleMedium,
                 ),
               ),
               ListTile(
                 leading: Icon(
-                  library.ascending
+                  ascending
                       ? Icons.arrow_downward_rounded
                       : Icons.arrow_upward_rounded,
                 ),
-                title: Text(library.ascending ? 'Descendente' : 'Ascendente'),
-                onTap: () => Navigator.pop(sheet, library.toggleSortDirection),
+                title: Text(ascending ? 'Descendente' : 'Ascendente'),
+                onTap: () => Navigator.pop(sheet, toggleDirection),
               ),
               const Divider(height: 12),
-              for (final (value, label, icon) in trackSortOptions)
+              for (final (value, label, icon) in options)
                 ListTile(
                   leading: Icon(icon),
                   title: Text(label),
-                  selected: value == library.sort,
-                  trailing: value == library.sort
+                  selected: value == selected,
+                  trailing: value == selected
                       ? const Icon(Icons.check_rounded)
                       : null,
-                  onTap: () =>
-                      Navigator.pop(sheet, () => library.setSort(value)),
+                  onTap: () => Navigator.pop(sheet, () => onSelected(value)),
                 ),
             ],
           ),
@@ -875,26 +923,18 @@ class _MusicHomeState extends State<MusicHome>
     if (mounted) action?.call();
   }
 
-  static const orderingMenuConstraints = BoxConstraints(
-    minWidth: 196,
-    maxWidth: 228,
-    maxHeight: 322,
-  );
-
   Widget orderingControls<T>({
+    required String title,
     required List<(T, String, IconData)> options,
     required T selected,
     required ValueChanged<T> onSelected,
     required bool ascending,
     required VoidCallback toggleDirection,
-  }) => PopupMenuButton<VoidCallback>(
+  }) => IconButton(
     tooltip: 'Ordenar',
     icon: const ThemeIcon('filter', Icons.filter_list),
-    color: Theme.of(context).colorScheme.surfaceContainerHigh,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-    constraints: orderingMenuConstraints,
-    onSelected: (action) => action(),
-    itemBuilder: (_) => orderingItems(
+    onPressed: () => showOrderingSheet(
+      title: title,
       options: options,
       selected: selected,
       onSelected: onSelected,
@@ -902,30 +942,6 @@ class _MusicHomeState extends State<MusicHome>
       toggleDirection: toggleDirection,
     ),
   );
-
-  List<PopupMenuEntry<VoidCallback>> orderingItems<T>({
-    required List<(T, String, IconData)> options,
-    required T selected,
-    required ValueChanged<T> onSelected,
-    required bool ascending,
-    required VoidCallback toggleDirection,
-  }) => [
-    PopupMenuItem(
-      value: toggleDirection,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: OptionMenuRow(
-        ascending ? 'Descendente' : 'Ascendente',
-        ascending ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
-      ),
-    ),
-    const PopupMenuDivider(),
-    for (final (value, label, icon) in options)
-      PopupMenuItem(
-        value: () => onSelected(value),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: OptionMenuRow(label, icon, selected: value == selected),
-      ),
-  ];
 
   List<(TrackSort, String, IconData)> get trackSortOptions => [
     for (final value in TrackSort.values)
@@ -945,6 +961,7 @@ class _MusicHomeState extends State<MusicHome>
   ];
 
   Widget trackOrderingControls() => orderingControls(
+    title: 'Ordenar canciones',
     selected: library.sort,
     options: trackSortOptions,
     onSelected: library.setSort,
@@ -961,14 +978,15 @@ class _MusicHomeState extends State<MusicHome>
     if (library.loading) {
       return empty('Abriendo tu biblioteca…', Icons.library_music_outlined);
     }
-    if (library.root == null) {
+    if (!library.hasLibrary) {
       return EmptyLibrary(
         onChoose: library.choosing ? null : library.chooseRoot,
+        onScanDevice: library.choosing ? null : library.useDeviceLibrary,
         busy: library.choosing,
       );
     }
     if (view == 1 && group != null) {
-      return AlbumDetailView(
+      final detail = AlbumDetailView(
         key: ValueKey(group),
         tracks: library.tracks.where((t) => groupKey(t) == group).toList(),
         audio: audio,
@@ -978,6 +996,23 @@ class _MusicHomeState extends State<MusicHome>
         onEnqueue: (tracks, next) => enqueueTracks(tracks, next: next),
         onSave: () => addAlbumToPlaylist(
           library.tracks.where((t) => groupKey(t) == group).toList(),
+        ),
+      );
+      if (!_fluidAnimations) return detail;
+      return ClipRect(
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey(('album-entrance', group)),
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          child: detail,
+          builder: (context, progress, child) => Opacity(
+            opacity: .65 + .35 * progress,
+            child: Transform.translate(
+              offset: Offset(0, 12 * (1 - progress)),
+              child: child,
+            ),
+          ),
         ),
       );
     }
@@ -1009,13 +1044,25 @@ class _MusicHomeState extends State<MusicHome>
             : velocity;
         final target = view + (direction < 0 ? 1 : -1);
         if (target >= 0 && target < libraryViews.length) {
-          selectLibraryView(target);
+          selectLibraryView(target, fromGesture: true);
         }
       },
       child: RefreshIndicator(
         onRefresh: () => library.refresh(),
         semanticsLabel: 'Actualizar biblioteca',
-        child: content,
+        child: ClipRect(
+          child: FadeTransition(
+            opacity: _fluidAnimations
+                ? _categoryOpacity
+                : const AlwaysStoppedAnimation(1.0),
+            child: SlideTransition(
+              position: _fluidAnimations
+                  ? (_categoryForward ? _categoryFromRight : _categoryFromLeft)
+                  : const AlwaysStoppedAnimation(Offset.zero),
+              child: content,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1215,7 +1262,8 @@ class _MusicHomeState extends State<MusicHome>
         ),
       ('playlist', 'Añadir a una lista', Icons.playlist_add, true),
       ('details', 'Detalles de la canción', Icons.info_outline, true),
-      if (track.sourceId == null)
+      if (track.sourceId == null &&
+          !(Platform.isAndroid && library.scanWholeDevice))
         (
           'delete',
           'Eliminar del dispositivo',
@@ -1400,6 +1448,7 @@ class _MusicHomeState extends State<MusicHome>
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => setState(() {
+                      _categoryTransition.value = 1;
                       group = key;
                       hideNavigation = false;
                       debounce?.cancel();
@@ -1598,6 +1647,7 @@ class _MusicHomeState extends State<MusicHome>
   }
 
   Widget playlistOrderingControls() => orderingControls(
+    title: 'Ordenar listas',
     selected: sortPlaylistsByCount,
     options: const [
       (false, 'Nombre', Icons.sort_by_alpha),
@@ -1943,6 +1993,24 @@ class _MusicHomeState extends State<MusicHome>
 
   Widget settingsView() => SettingsList(
     children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            leading: ProfileAvatar(photo: library.profilePhoto),
+            title: Text(
+              library.profileName.isEmpty ? 'Perfil' : library.profileName,
+            ),
+            subtitle: const Text('Personaliza tu perfil'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => ProfileView(library: library)),
+            ),
+          ),
+        ),
+      ),
       SettingsSection(
         title: 'Preferencias',
         children: [
@@ -1964,6 +2032,13 @@ class _MusicHomeState extends State<MusicHome>
             'Carpeta de música y permisos',
             librarySettings,
           ),
+          if (audio.listeningStats case final stats?)
+            settingsDestination(
+              'Copia de estadísticas',
+              Icons.backup_outlined,
+              'Guardar o restaurar tu historial de escucha',
+              (_, _) => [StatisticsBackupSettings(stats: stats)],
+            ),
         ],
       ),
       if (Platform.isWindows ||
@@ -2083,9 +2158,9 @@ class _MusicHomeState extends State<MusicHome>
         ),
         SwitchListTile(
           secondary: const SettingsIcon(Icons.motion_photos_on_outlined),
-          title: const Text('Animar cambios de pestaña'),
+          title: const Text('Animaciones fluidas'),
           subtitle: const Text(
-            'Transición suave al usar la barra de navegación.',
+            'Suaviza la navegación, los gestos en Biblioteca y la entrada a álbumes. Puede afectar la fluidez en algunos dispositivos.',
           ),
           value: library.animateTabChanges,
           onChanged: library.setAnimateTabChanges,
@@ -2305,6 +2380,34 @@ class _MusicHomeState extends State<MusicHome>
     ),
   ];
 
+  Future<void> confirmLibraryWriteAccess(
+    BuildContext context,
+    String root,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('¿Permitir eliminar archivos?'),
+        content: const Text(
+          'Android te pedirá seleccionar la misma carpeta de música para dar permiso de escritura. Podrás seguir escuchando si cancelas.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+    if (context.mounted && confirmed == true && library.root == root) {
+      await library.requestWriteAccess();
+    }
+  }
+
   List<Widget> librarySettings(BuildContext context, StateSetter redraw) {
     final busy = library.scanning || library.choosing || library.deleting;
     return [
@@ -2312,34 +2415,157 @@ class _MusicHomeState extends State<MusicHome>
         title: 'Almacenamiento',
         children: [
           ListTile(
-            leading: const ThemeIcon('folder', Icons.folder_open),
-            title: const Text('Carpeta de música'),
-            subtitle: Text(library.root ?? 'Sin seleccionar'),
+            leading: const SettingsIcon(Icons.library_music_outlined),
+            title: const Text('Origen de la biblioteca'),
+            subtitle: Text(
+              library.scanWholeDevice
+                  ? 'Todo el dispositivo'
+                  : 'Carpeta de música',
+            ),
+            trailing: const Icon(Icons.expand_more_rounded),
+            onTap: busy
+                ? null
+                : () async {
+                    final mode = await showModalBottomSheet<bool>(
+                      context: context,
+                      showDragHandle: true,
+                      builder: (sheet) => SafeArea(
+                        top: false,
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ListTile(
+                                leading: const Icon(Icons.folder_open_outlined),
+                                title: const Text('Carpeta de música'),
+                                subtitle: const Text(
+                                  'Incluye las subcarpetas.',
+                                ),
+                                selected: !library.scanWholeDevice,
+                                onTap: () => Navigator.pop(sheet, false),
+                              ),
+                              ListTile(
+                                leading: const Icon(
+                                  Icons.library_music_outlined,
+                                ),
+                                title: const Text('Todo el dispositivo'),
+                                subtitle: Text(
+                                  Platform.isAndroid
+                                      ? 'Audio indexado por Android. Requiere permiso de lectura.'
+                                      : 'Busca archivos de audio en las unidades disponibles.',
+                                ),
+                                selected: library.scanWholeDevice,
+                                onTap: () => Navigator.pop(sheet, true),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                    if (!context.mounted || mode == null) return;
+                    if (mode) {
+                      await library.useDeviceLibrary();
+                    } else {
+                      await library.useFolderLibrary();
+                    }
+                  },
           ),
-          ListTile(
-            leading: const SettingsIcon(Icons.drive_folder_upload_outlined),
-            title: const Text('Cambiar carpeta'),
-            trailing: const Icon(Icons.chevron_right),
-            enabled: !busy,
-            onTap: busy ? null : library.chooseRoot,
-          ),
+          if (!library.scanWholeDevice)
+            ListTile(
+              leading: const ThemeIcon('folder', Icons.folder_open),
+              title: const Text('Carpeta de música'),
+              subtitle: Text(
+                library.root == null
+                    ? 'Sin seleccionar'
+                    : LibraryController.folderLabel(library.root!),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: busy ? null : library.chooseRoot,
+            ),
+          if (library.scanning) const LinearProgressIndicator(),
+          if (library.message case final message?)
+            ListTile(subtitle: Text(message)),
         ],
       ),
-      if (Platform.isAndroid)
+      SettingsSection(
+        title: 'Filtros de escaneo',
+        children: [
+          SettingsChoice<int>(
+            icon: Icons.timer_outlined,
+            title: 'Duración mínima',
+            value: library.minimumAudioSeconds,
+            options: {
+              0: 'Sin mínimo',
+              15: '15 segundos',
+              30: '30 segundos',
+              60: '1 minuto',
+              120: '2 minutos',
+              if (![0, 15, 30, 60, 120].contains(library.minimumAudioSeconds))
+                library.minimumAudioSeconds:
+                    '${library.minimumAudioSeconds} segundos',
+            },
+            onChanged: library.setMinimumAudioSeconds,
+          ),
+          ListTile(
+            leading: const SettingsIcon(Icons.create_new_folder_outlined),
+            title: const Text('Excluir carpeta'),
+            subtitle: const Text('También se excluyen sus subcarpetas.'),
+            trailing: const Icon(Icons.add),
+            onTap: busy ? null : library.addExcludedFolder,
+          ),
+          for (final folder in library.excludedFolders)
+            ListTile(
+              leading: const Icon(Icons.folder_off_outlined),
+              title: Text(LibraryController.folderLabel(folder)),
+              trailing: IconButton(
+                tooltip: 'Quitar exclusión',
+                onPressed: busy
+                    ? null
+                    : () => library.removeExcludedFolder(folder),
+                icon: const Icon(Icons.close),
+              ),
+            ),
+        ],
+      ),
+      if (Platform.isAndroid && !library.scanWholeDevice)
         SettingsSection(
           title: 'Permisos de archivos',
           children: [
-            ListTile(
-              leading: const SettingsIcon(Icons.folder_shared_outlined),
-              title: const Text('Permitir eliminar archivos'),
-              subtitle: const Text(
-                'Autoriza cambios en la carpeta seleccionada.',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              enabled: !busy && library.root != null,
-              onTap: busy || library.root == null
+            FutureBuilder<bool>(
+              key: ValueKey(library.root),
+              future: library.root == null
                   ? null
-                  : library.requestWriteAccess,
+                  : library.files.hasWriteAccess(library.root!),
+              builder: (context, status) {
+                final root = library.root;
+                final granted = status.data == true;
+                final canRequest =
+                    !busy &&
+                    root != null &&
+                    status.connectionState == ConnectionState.done &&
+                    !granted;
+                return ListTile(
+                  leading: const SettingsIcon(Icons.folder_shared_outlined),
+                  title: const Text('Permitir eliminar archivos'),
+                  subtitle: Text(
+                    root == null
+                        ? 'Elige primero una carpeta de música.'
+                        : granted
+                        ? 'Permiso concedido para esta carpeta.'
+                        : status.hasError
+                        ? 'No se pudo comprobar el permiso.'
+                        : status.connectionState == ConnectionState.waiting
+                        ? 'Comprobando permiso…'
+                        : 'Permiso sin conceder.',
+                  ),
+                  trailing: Icon(
+                    granted ? Icons.check_circle_outline : Icons.chevron_right,
+                  ),
+                  onTap: canRequest
+                      ? () => confirmLibraryWriteAccess(context, root)
+                      : null,
+                );
+              },
             ),
           ],
         ),

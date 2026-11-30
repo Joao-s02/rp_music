@@ -1,3 +1,4 @@
+import 'package:audio_service/audio_service.dart' show AudioServiceRepeatMode;
 import 'package:flutter/material.dart';
 
 import '../playback/music_handler.dart';
@@ -191,6 +192,44 @@ class _PlaybackQueueState extends State<PlaybackQueue> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  IconButton(
+                    isSelected: audio.queueOrderLocked,
+                    tooltip: audio.queueOrderLocked
+                        ? 'Desbloquear orden'
+                        : 'Bloquear orden',
+                    icon: const Icon(Icons.lock_open_outlined),
+                    selectedIcon: const Icon(Icons.lock),
+                    onPressed: () => setState(() {
+                      audio.queueOrderLocked = !audio.queueOrderLocked;
+                    }),
+                  ),
+                  StreamBuilder(
+                    stream: audio.playbackState,
+                    builder: (context, _) {
+                      final looping =
+                          audio.repeatMode == AudioServiceRepeatMode.all;
+                      return IconButton(
+                        isSelected: looping,
+                        tooltip: looping
+                            ? 'Desactivar repetición de la cola'
+                            : 'Repetir cola infinitamente',
+                        icon: const Text('∞', style: TextStyle(fontSize: 26)),
+                        selectedIcon: Text(
+                          '∞',
+                          style: TextStyle(
+                            fontSize: 26,
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        onPressed: () => audio.setRepeatMode(
+                          looping
+                              ? AudioServiceRepeatMode.none
+                              : AudioServiceRepeatMode.all,
+                        ),
+                      );
+                    },
+                  ),
                   PopupMenuButton<_QueueMenuAction>(
                     tooltip: 'Opciones de la cola',
                     enabled: entries.isNotEmpty,
@@ -201,7 +240,7 @@ class _PlaybackQueueState extends State<PlaybackQueue> {
                     itemBuilder: (_) => [
                       PopupMenuItem(
                         value: _QueueMenuAction.shuffle,
-                        enabled: entries.length > 1,
+                        enabled: !audio.queueOrderLocked && entries.length > 1,
                         child: const Text('Mezclar cola'),
                       ),
                       const PopupMenuItem(
@@ -283,20 +322,22 @@ class _PlaybackQueueState extends State<PlaybackQueue> {
                           final entry = entries[i];
                           final track = audio.tracks[start + i];
                           final options = [
-                            const PopupMenuItem(
-                              value: _QueueAction.next,
-                              child: Text('Mover a continuación'),
-                            ),
-                            PopupMenuItem(
-                              value: _QueueAction.up,
-                              enabled: i > 0,
-                              child: const Text('Subir'),
-                            ),
-                            PopupMenuItem(
-                              value: _QueueAction.down,
-                              enabled: i + 1 < entries.length,
-                              child: const Text('Bajar'),
-                            ),
+                            if (!audio.queueOrderLocked) ...[
+                              const PopupMenuItem(
+                                value: _QueueAction.next,
+                                child: Text('Mover a continuación'),
+                              ),
+                              PopupMenuItem(
+                                value: _QueueAction.up,
+                                enabled: i > 0,
+                                child: const Text('Subir'),
+                              ),
+                              PopupMenuItem(
+                                value: _QueueAction.down,
+                                enabled: i + 1 < entries.length,
+                                child: const Text('Bajar'),
+                              ),
+                            ],
                             const PopupMenuItem(
                               value: _QueueAction.remove,
                               child: Text('Quitar de la cola'),
@@ -375,17 +416,19 @@ class _PlaybackQueueState extends State<PlaybackQueue> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 onTap: () => audio.playQueueEntry(entry),
-                                trailing: ReorderableDragStartListener(
-                                  index: i,
-                                  child: const Tooltip(
-                                    message: 'Arrastra para reordenar',
-                                    child: SizedBox(
-                                      width: 44,
-                                      height: 48,
-                                      child: Icon(Icons.drag_handle),
-                                    ),
-                                  ),
-                                ),
+                                trailing: audio.queueOrderLocked
+                                    ? null
+                                    : ReorderableDragStartListener(
+                                        index: i,
+                                        child: const Tooltip(
+                                          message: 'Arrastra para reordenar',
+                                          child: SizedBox(
+                                            width: 44,
+                                            height: 48,
+                                            child: Icon(Icons.drag_handle),
+                                          ),
+                                        ),
+                                      ),
                               ),
                             ),
                           );

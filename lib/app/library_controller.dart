@@ -24,10 +24,30 @@ class LibraryController extends ChangeNotifier {
   LibraryController(this.store, this.files);
   final LocalStore store;
   final MusicFiles files;
+  late final profileStore = LocalStore(store.directory, baseName: 'profile');
+  String profileName = '';
+  Uint8List? profilePhoto;
+
+  Future<void> saveProfile(String name, Uint8List? photo) async {
+    final trimmed = name.trim();
+    await profileStore.save({
+      'name': trimmed,
+      if (photo != null) 'photo': base64Encode(photo),
+    });
+    profileName = trimmed;
+    profilePhoto = photo;
+    notifyListeners();
+  }
+
   List<Track> tracks = [];
   List<Track>? _stableTracks;
   String? _stableRoot;
   String? root;
+  bool scanWholeDevice = false;
+  int minimumAudioSeconds = 0;
+  List<String> excludedFolders = [];
+  bool get hasLibrary => scanWholeDevice || root != null;
+
   bool loading = true;
   bool needsWelcome = false;
   bool scanning = false;
@@ -290,8 +310,19 @@ class LibraryController extends ChangeNotifier {
       0.0,
       1.0,
     );
+    final nextWholeDevice = json['scanWholeDevice'] == true;
+    final nextMinimum = (json['minimumAudioSeconds'] as int? ?? 0).clamp(
+      0,
+      3600,
+    );
+    final nextExcluded = (json['excludedFolders'] as List? ?? const [])
+        .whereType<String>()
+        .toList();
     return () {
       root = nextRoot;
+      scanWholeDevice = nextWholeDevice;
+      minimumAudioSeconds = nextMinimum;
+      excludedFolders = nextExcluded;
       tracks = nextTracks;
       favorites = nextFavorites;
       playlists = nextPlaylists;
@@ -322,6 +353,16 @@ class LibraryController extends ChangeNotifier {
       _recoveryRequired = true;
       message = _recoveryMessage;
     }
+    try {
+      final profile = await profileStore.load();
+      profileName = profile['name'] as String? ?? '';
+      final photo = profile['photo'];
+      if (photo is String && photo.length <= 400000) {
+        profilePhoto = base64Decode(photo);
+      }
+    } on Exception {
+      // An unreadable optional profile does not block the library.
+    }
     loading = false;
     notifyListeners();
   }
@@ -335,6 +376,9 @@ class LibraryController extends ChangeNotifier {
     final snapshot = {
       'schema': 1,
       'welcomeComplete': !needsWelcome,
+      'scanWholeDevice': scanWholeDevice,
+      'minimumAudioSeconds': minimumAudioSeconds,
+      'excludedFolders': List<String>.of(excludedFolders),
       'root': _stableTracks == null ? root : _stableRoot,
       'tracks': (_stableTracks ?? tracks).map((e) => e.toJson()).toList(),
       'favorites': favorites.toList(),
@@ -371,7 +415,7 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
     try {
       final selected = await files.chooseRoot();
-      if (selected != null) await refresh(selected);
+      if (selected != null) await _refresh(selected, wholeDevice: false);
     } catch (_) {
       message = 'No se pudo abrir la carpeta. Comprueba su permiso de acceso.';
     } finally {
@@ -380,9 +424,108 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
-  Future<void> refresh([String? selectedRoot]) async {
+  Future<void> useDeviceLibrary() async {
+    if (scanning || choosing || deleting) return;
+    choosing = true;
+    notifyListeners();
+    try {
+      if (await files.requestDeviceAudio()) {
+        await _refresh(null, wholeDevice: true);
+      } else {
+        message = 'Permite el acceso a los archivos de audio para escanear el dispositivo.';
+      }
+    } catch (_) {
+      message = 'No se pudo solicitar el acceso al audio.';
+    } finally {
+      choosing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> useFolderLibrary() async {
+    if (scanning || choosing || deleting) return;
+    final folder = root;
+    if (folder == null) {
+      await chooseRoot();
+    } else {
+      await _refresh(folder, wholeDevice: false);
+    }
+  }
+
+  Future<void> setMinimumAudioSeconds(int value) async {
+    if (scanning || choosing || deleting) return;
+    minimumAudioSeconds = value.clamp(0, 3600);
+    await _applyScanFilters();
+  }
+
+  Future<void> addExcludedFolder() async {
+    if (scanning || choosing || deleting) return;
+    choosing = true;
+    notifyListeners();
+    try {
+      final folder = await files.chooseExcludedFolder();
+      if (folder != null && !excludedFolders.contains(folder)) {
+        excludedFolders = [...excludedFolders, folder];
+        await _applyScanFilters();
+      }
+    } catch (_) {
+      message = 'No se pudo seleccionar la carpeta para excluir.';
+    } finally {
+      choosing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> removeExcludedFolder(String folder) async {
+    if (scanning || choosing || deleting) return;
+    excludedFolders = excludedFolders.where((item) => item != folder).toList();
+    await _applyScanFilters();
+  }
+
+  Future<void> _applyScanFilters() async {
+    notifyListeners();
+    final saved = persist();
+    await refresh();
+    await saved;
+  }
+
+  static String folderLabel(String value) {
+    final uri = Uri.tryParse(value);
+    return uri?.scheme == 'content'
+        ? uri!.pathSegments.lastOrNull ?? value
+        : value;
+  }
+
+  String _normalizeScanPath(String value) {
+    final path = value.replaceAll(r'\', '/').replaceFirst(RegExp(r'/+$'), '');
+    if (Platform.isWindows) return path.toLowerCase();
+    final volume = path.indexOf(':');
+    return volume < 0
+        ? path
+        : path.substring(0, volume).toLowerCase() + path.substring(volume);
+  }
+
+  String _trackFolder(Track track, bool device) {
+    if (!Platform.isAndroid) {
+      return _normalizeScanPath(File(track.id).parent.path);
+    }
+    if (device) return _normalizeScanPath(track.folder);
+    final document = folderLabel(track.id);
+    final slash = document.lastIndexOf('/');
+    if (slash >= 0) return _normalizeScanPath(document.substring(0, slash));
+    final colon = document.indexOf(':');
+    return _normalizeScanPath(
+      colon >= 0 ? document.substring(0, colon + 1) : document,
+    );
+  }
+
+  Future<void> refresh([String? selectedRoot]) =>
+      _refresh(selectedRoot, wholeDevice: null);
+
+  Future<void> _refresh(String? selectedRoot, {bool? wholeDevice}) async {
+    final device = wholeDevice ?? scanWholeDevice;
     final candidate = selectedRoot ?? root;
-    if (candidate == null || scanning || deleting) return;
+    if ((!device && candidate == null) || scanning || deleting) return;
     scanning = true;
     message = null;
     scanProcessed = 0;
@@ -395,36 +538,59 @@ class LibraryController extends ChangeNotifier {
     final positions = <String, int>{};
     notifyListeners();
     try {
-      final result = await files.scan(
-        candidate,
-        cached: candidate == previousRoot ? previousTracks : const [],
-        onProgress: (progress) {
-          if (progress.discovery) {
-            if (!progress.append) {
-              staging.clear();
-              positions.clear();
-            }
-            final start = staging.length;
-            staging.addAll(progress.batch);
-            for (var i = start; i < staging.length; i++) {
-              positions[staging[i].id] = i;
-            }
-          } else {
-            for (final track in progress.batch) {
-              final index = positions[track.id];
-              if (index != null) staging[index] = track;
-            }
-          }
-          root = candidate;
-          tracks = List.unmodifiable(staging);
-          scanProcessed = progress.processed;
-          scanTotal = progress.total;
-          notifyListeners();
-        },
-      );
+      final filtered = minimumAudioSeconds > 0 || excludedFolders.isNotEmpty;
+      final result = device
+          ? await files.scanDevice(cached: previousTracks)
+          : await files.scan(
+              candidate!,
+
+              cached: candidate == previousRoot ? previousTracks : const [],
+              onProgress: (progress) {
+                if (progress.discovery) {
+                  if (!progress.append) {
+                    staging.clear();
+                    positions.clear();
+                  }
+                  final start = staging.length;
+                  staging.addAll(progress.batch);
+                  for (var i = start; i < staging.length; i++) {
+                    positions[staging[i].id] = i;
+                  }
+                } else {
+                  for (final track in progress.batch) {
+                    final index = positions[track.id];
+                    if (index != null) staging[index] = track;
+                  }
+                }
+                if (!filtered && !scanWholeDevice) {
+                  root = candidate;
+                  tracks = List.unmodifiable(staging);
+                }
+                scanProcessed = progress.processed;
+                scanTotal = progress.total;
+                notifyListeners();
+              },
+            );
       // Commit only after a successful scan; cancellation/failure keeps the previous library.
+      final excluded = excludedFolders
+          .map((folder) => _normalizeScanPath(folderLabel(folder)))
+          .toList();
       root = candidate;
-      tracks = List.unmodifiable(result.tracks);
+      scanWholeDevice = device;
+      tracks = List.unmodifiable(
+        result.tracks.where((track) {
+          if (track.durationMs < minimumAudioSeconds * 1000) return false;
+          if (excluded.isEmpty) return true;
+          final folder = _trackFolder(track, device);
+          return !excluded.any(
+            (path) =>
+                folder == path ||
+                folder.startsWith(
+                  path.endsWith(':') && Platform.isAndroid ? path : '$path/',
+                ),
+          );
+        }),
+      );
       _stableTracks = null;
       _stableRoot = null;
       message = result.skipped > 0
@@ -436,8 +602,9 @@ class LibraryController extends ChangeNotifier {
       tracks = previousTracks;
       _stableTracks = null;
       _stableRoot = null;
-      message =
-          'No se pudo leer la carpeta. Se conserva la biblioteca anterior.';
+      message = device
+          ? 'No se pudo escanear el dispositivo. Comprueba el permiso de audio.'
+          : 'No se pudo leer la carpeta. Se conserva la biblioteca anterior.';
     } finally {
       scanning = false;
       notifyListeners();
@@ -448,7 +615,8 @@ class LibraryController extends ChangeNotifier {
     Track track, {
     Future<void> Function()? beforeDelete,
   }) async {
-    if (scanning ||
+    if ((Platform.isAndroid && scanWholeDevice) ||
+        scanning ||
         choosing ||
         deleting ||
         !tracks.any((t) => t.id == track.id)) {

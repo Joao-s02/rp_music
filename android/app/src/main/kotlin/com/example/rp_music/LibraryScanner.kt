@@ -1,6 +1,7 @@
 package com.example.rp_music
 
 import android.content.Context
+import android.content.ContentUris
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -101,6 +102,51 @@ class LibraryScanner(private val context: Context,
             } finally { workers.shutdownNow() }
         }
         return mapOf("tracks" to tracks.sortedBy { (it["title"] as String).lowercase() }, "skipped" to skipped)
+    }
+
+    fun scanDevice(): Map<String, Any> {
+        val modern = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        val volumes = if (modern) MediaStore.getExternalVolumeNames(context)
+            else setOf("external")
+        val tracks = mutableListOf<Map<String, Any>>()
+        var skipped = 0
+        for (volume in volumes) {
+            val uri = MediaStore.Audio.Media.getContentUri(volume)
+            val pathColumn = if (modern) MediaStore.MediaColumns.RELATIVE_PATH else "_data"
+            val columns = arrayOf("_id", "_display_name", "title", "artist", "album",
+                "duration", "_size", "date_modified", "track", pathColumn)
+            val cursor = context.contentResolver.query(uri, columns, null, null, null)
+            if (cursor == null) {
+                skipped++
+                continue
+            }
+            cursor.use {
+                while (it.moveToNext()) {
+                    val name = it.getString(1) ?: continue
+                    if (name.substringAfterLast('.', "").lowercase() !in extensions) continue
+                    val relative = if (modern) it.getString(9)?.trimEnd('/') ?: "" else {
+                        val absolute = it.getString(9) ?: ""
+                        val storage = android.os.Environment.getExternalStorageDirectory().path
+                        absolute.removePrefix("$storage/").substringBeforeLast('/', "")
+                    }
+                    val storageKey = if (volume == "external_primary" || !modern) "primary" else volume
+                    val number = it.getInt(8)
+                    tracks.add(mapOf(
+                        "id" to ContentUris.withAppendedId(uri, it.getLong(0)).toString(),
+                        "title" to (it.getString(2)?.takeIf { name -> name.isNotBlank() } ?: name.substringBeforeLast('.')),
+                        "artist" to (it.getString(3)?.takeIf { name -> name.isNotBlank() && name != "<unknown>" } ?: "Artista desconocido"),
+                        "album" to (it.getString(4)?.takeIf { name -> name.isNotBlank() && name != "<unknown>" } ?: "Sin álbum"),
+                        "durationMs" to it.getLong(5), "size" to it.getLong(6),
+                        "modifiedMs" to (it.getLong(7) * 1000),
+                        "trackNumber" to (number % 1000), "discNumber" to (number / 1000),
+                        "folder" to "$storageKey:$relative", "metadataLoaded" to true,
+                        "metadataVersion" to 2,
+                    ))
+                }
+            }
+        }
+        check(volumes.isEmpty() || skipped < volumes.size)
+        return mapOf("tracks" to tracks, "skipped" to skipped)
     }
 
     private data class TagResult(val index: Int, val track: Map<String, Any>, val failed: Boolean)

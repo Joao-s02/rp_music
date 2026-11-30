@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,54 @@ class _StatsStore extends LocalStore {
 }
 
 void main() {
+  test(
+    'la racha sigue vigente hasta que pasa un día entero sin escuchar',
+    () async {
+      final stats = ListeningStats(
+        _StatsStore()
+          ..state = {
+            'days': {'2026-11-29': 1, '2026-11-30': 3},
+            'playbackMs': {'2026-12-1': 1000},
+          },
+      );
+      addTearDown(stats.dispose);
+      await stats.load();
+      expect(stats.streaks(DateTime(2026, 12, 2)), (current: 3, longest: 3));
+      expect(stats.streaks(DateTime(2026, 12, 3)), (current: 0, longest: 3));
+    },
+  );
+
+  test(
+    'la copia restaura todas las estadísticas y rechaza fechas inválidas',
+    () async {
+      final source = ListeningStats(_StatsStore());
+      final store = _StatsStore();
+      final target = ListeningStats(store);
+      addTearDown(source.dispose);
+      addTearDown(target.dispose);
+      final today = DateTime(2026, 11, 29, 12);
+      const track = Track(
+        id: 'a',
+        title: 'Canción',
+        artist: 'Artista',
+        folder: '.',
+      );
+      source.record(track, today);
+      source.recordPlayback(const Duration(minutes: 2), today);
+      target.record(track, today.subtract(const Duration(days: 1)));
+      final backup = source.createBackup();
+      await target.restoreBackup(jsonDecode(jsonEncode(backup)));
+      final reloaded = ListeningStats(store);
+      addTearDown(reloaded.dispose);
+      await reloaded.load();
+      expect(reloaded.createBackup(), backup);
+      final invalid = source.createBackup();
+      (invalid['statistics'] as Map)['days'] = {'2026-11-31': 1};
+      await expectLater(target.restoreBackup(invalid), throwsFormatException);
+      expect(target.createBackup(), backup);
+    },
+  );
+
   test(
     'conserva totales anteriores y filtra las nuevas escuchas por fecha',
     () async {

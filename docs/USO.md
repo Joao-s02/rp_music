@@ -1,5 +1,11 @@
 # Guía de uso
 
+En **Ajustes → Perfil**, puedes elegir el nombre y la foto que aparecen en Estadísticas. En **Ajustes → Copia de estadísticas**, guarda tu historial en JSON en el destino que elijas o restaura una copia tras confirmar.
+
+En la cola, toca el candado para impedir el reordenamiento manual. Activa **∞** para repetir la cola completa. Si lo apagas, la reproducción se detiene en la última canción.
+
+En **Ajustes → Biblioteca → Origen de la biblioteca**, puedes usar una carpeta o escanear el dispositivo. En Android se usa el índice de audio compartido tras conceder permiso. En Windows se buscan archivos en las unidades accesibles. En **Filtros de escaneo** puedes definir una duración mínima y excluir carpetas con sus subcarpetas.
+
 Al instalar RP Music por primera vez, la bienvenida te guía para elegir la carpeta de música y conocer los controles. En Android también puedes activar las notificaciones de reproducción. Puedes dejar estas opciones para más adelante.
 
 ## Compartir una canción en Android
@@ -36,7 +42,7 @@ En **Ajustes**, abre la categoría que quieras cambiar. **Reproducción** reúne
 
 Con **Buscar al iniciar la app** activado, RP Music comprueba las actualizaciones cada vez que arranca desde cero. Si pospones una actualización que sigue disponible, el aviso podrá aparecer en el siguiente arranque.
 
-Puedes desactivar la transición entre pestañas en **Ajustes → Apariencia → Animar cambios de pestaña**.
+Puedes desactivar las transiciones de pestañas, gestos en Biblioteca y apertura de álbumes en **Ajustes → Apariencia → Animaciones fluidas**.
 
 En **Ajustes → Apariencia → Personalización → Tamaño de la interfaz**, elige una escala entre 85 % y 120 %. El cambio se aplica al soltar el control. Usa el icono de restablecimiento para volver al 100 %.
 

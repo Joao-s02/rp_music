@@ -28,6 +28,23 @@ void _scanWorker((String, List<Track>, SendPort) request) {
   }
 }
 
+ScanResult _scanWindowsDevice(List<Track> cached) {
+  final tracks = <Track>[];
+  var skipped = 0;
+  for (var letter = 65; letter <= 90; letter++) {
+    final root = '${String.fromCharCode(letter)}:/';
+    if (!Directory(root).existsSync()) continue;
+    try {
+      final result = scanDirectory(root, cached: cached);
+      tracks.addAll(result.tracks);
+      skipped += result.skipped;
+    } on FileSystemException {
+      skipped++;
+    }
+  }
+  return ScanResult(tracks, skipped);
+}
+
 class MusicFiles {
   /// Reads tags only. Android grants are used to create a bounded private copy;
   /// the original document is never opened for writing.
@@ -64,6 +81,34 @@ class MusicFiles {
       : FilePicker.getDirectoryPath(
           dialogTitle: 'Seleccionar carpeta de música',
         );
+
+  Future<String?> chooseExcludedFolder() => Platform.isAndroid
+      ? _channel.invokeMethod<String>('chooseRoot', {'persist': false})
+      : FilePicker.getDirectoryPath(
+          dialogTitle: 'Seleccionar carpeta para excluir',
+        );
+
+  Future<bool> requestDeviceAudio() async =>
+      !Platform.isAndroid ||
+      (await _channel.invokeMethod<bool>('requestDeviceAudio') ?? false);
+
+  Future<ScanResult> scanDevice({List<Track> cached = const []}) async {
+    if (Platform.isAndroid) {
+      final response = await _channel.invokeMapMethod<String, dynamic>(
+        'scanDevice',
+      );
+      return ScanResult(
+        (response!['tracks'] as List)
+            .map(
+              (track) =>
+                  Track.fromJson(Map<String, dynamic>.from(track as Map)),
+            )
+            .toList(),
+        response['skipped'] as int? ?? 0,
+      );
+    }
+    return Isolate.run(() => _scanWindowsDevice(cached));
+  }
 
   Future<ScanResult> scan(
     String root, {
@@ -128,6 +173,10 @@ class MusicFiles {
       worker?.kill();
     }
   }
+
+  Future<bool> hasWriteAccess(String root) async =>
+      await _channel.invokeMethod<bool>('hasWriteAccess', {'root': root}) ??
+      false;
 
   Future<bool> ensureWritable(String root) async =>
       !Platform.isAndroid ||

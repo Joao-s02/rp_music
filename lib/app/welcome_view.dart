@@ -61,8 +61,8 @@ class _WelcomeViewState extends State<WelcomeView> {
         icon: Icons.headphones_rounded,
       ),
       (
-        title: 'Elige tu carpeta de música',
-        description: 'RP Music necesita acceso a la carpeta donde guardas tus canciones para crear la biblioteca.',
+        title: 'Elige dónde buscar música',
+        description: 'Elige una carpeta de música o busca el audio compatible del dispositivo.',
         icon: Icons.folder_open_rounded,
       ),
       if (notifications != null)
@@ -161,11 +161,18 @@ class _WelcomeViewState extends State<WelcomeView> {
                                       : 'Cambiar carpeta',
                                 ),
                               ),
+                              OutlinedButton.icon(
+                                onPressed: busy
+                                    ? null
+                                    : library.useDeviceLibrary,
+                                icon: const Icon(Icons.library_music_outlined),
+                                label: const Text('Escanear dispositivo'),
+                              ),
                               if (library.choosing || library.scanning)
                                 const LinearProgressIndicator()
-                              else if (library.root != null)
+                              else if (library.hasLibrary)
                                 Text(
-                                  'Carpeta lista · ${library.tracks.length} canciones',
+                                  'Biblioteca lista · ${library.tracks.length} canciones',
                                 ),
                               if (library.message case final message?)
                                 Text(message),
@@ -239,7 +246,7 @@ class _WelcomeViewState extends State<WelcomeView> {
                           child: Text(
                             last
                                 ? 'Abrir biblioteca'
-                                : _step == 1 && library.root == null
+                                : _step == 1 && !library.hasLibrary
                                 ? 'Elegir más tarde'
                                 : 'Continuar',
                           ),

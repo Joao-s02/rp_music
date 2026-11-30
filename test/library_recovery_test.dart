@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rp_music/app/library_controller.dart';
 import 'package:rp_music/data/local_store.dart';
 import 'package:rp_music/data/music_files.dart';
+import 'package:rp_music/domain/track.dart';
 
 const recoveryMessage =
     'No se pudo recuperar la biblioteca guardada. El guardado está bloqueado para conservar los archivos originales.';
@@ -69,7 +70,66 @@ void expectRecovered(LibraryController library) {
   expect(library.closeToTray, isTrue);
 }
 
+class DeviceScanFixture extends MusicFiles {
+  bool granted = false;
+
+  @override
+  Future<bool> requestDeviceAudio() async => granted;
+
+  @override
+  Future<ScanResult> scanDevice({List<Track> cached = const []}) async =>
+      const ScanResult([
+        Track(
+          id: 'C:/Audio/short.mp3',
+          title: 'Short',
+          folder: 'Audio',
+          durationMs: 9000,
+        ),
+        Track(
+          id: 'C:/Audio/excluded/sub/voice.mp3',
+          title: 'Voice',
+          folder: 'Audio/excluded/sub',
+          durationMs: 60000,
+        ),
+        Track(
+          id: 'C:/Audio/excluded-other/song.mp3',
+          title: 'Song',
+          folder: 'Audio/excluded-other',
+          durationMs: 30000,
+        ),
+      ], 0);
+}
+
 void main() {
+  test(
+    'escaneo general aplica filtros y conserva la carpeta anterior',
+    () async {
+      final files = DeviceScanFixture();
+      final store = MemoryStore(Directory('device-scan-test'));
+      final library = LibraryController(store, files);
+      addTearDown(library.dispose);
+      await library.initialize();
+      await library.useDeviceLibrary();
+      expect(library.scanWholeDevice, isFalse);
+      expect(library.root, 'respaldo');
+
+      files.granted = true;
+      library.minimumAudioSeconds = 30;
+      library.excludedFolders = ['C:/Audio/excluded'];
+      await library.useDeviceLibrary();
+      expect(library.scanWholeDevice, isTrue);
+      expect(library.tracks.map((track) => track.title), ['Song']);
+      expect(library.root, 'respaldo');
+
+      final restored = LibraryController(store, files);
+      addTearDown(restored.dispose);
+      await restored.initialize();
+      expect(restored.scanWholeDevice, isTrue);
+      expect(restored.minimumAudioSeconds, 30);
+      expect(restored.excludedFolders, ['C:/Audio/excluded']);
+    },
+    skip: !Platform.isWindows,
+  );
   test('la bienvenida se guarda y respeta instalaciones existentes', () async {
     final store = MemoryStore(Directory('welcome-test'));
     final existing = LibraryController(store, MusicFiles());

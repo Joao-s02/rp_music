@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
 class EmptyLibrary extends StatelessWidget {
-  const EmptyLibrary({super.key, required this.onChoose, required this.busy});
-  final VoidCallback? onChoose;
+  const EmptyLibrary({
+    super.key,
+    required this.onChoose,
+    this.onScanDevice,
+    required this.busy,
+  });
+  final VoidCallback? onChoose, onScanDevice;
   final bool busy;
   @override
   Widget build(BuildContext context) {
@@ -106,6 +111,14 @@ class EmptyLibrary extends StatelessWidget {
                           busy ? 'Abriendo carpeta…' : 'Elegir carpeta',
                         ),
                       ),
+                      if (onScanDevice != null) ...[
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: onScanDevice,
+                          icon: const Icon(Icons.library_music_outlined),
+                          label: const Text('Escanear dispositivo'),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       const Text(
                         'Incluiremos también sus subcarpetas.',

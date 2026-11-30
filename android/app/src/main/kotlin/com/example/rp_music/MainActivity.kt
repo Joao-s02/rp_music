@@ -19,6 +19,8 @@ class MainActivity : AudioServiceActivity() {
     private var writeRequest: MethodChannel.Result? = null
     private var writeRoot: Uri? = null
     private var picker: MethodChannel.Result? = null
+    private var persistPickedFolder = true
+    private var deviceAudioRequest: MethodChannel.Result? = null
     private var notificationRequest: MethodChannel.Result? = null
     private val worker = Executors.newSingleThreadExecutor()
     private val artworkWorker = Executors.newFixedThreadPool(2)
@@ -189,6 +191,10 @@ class MainActivity : AudioServiceActivity() {
                             runOnUiThread { result.error("lyrics", "No se pudieron leer las etiquetas del archivo", null) }
                         }
                     }
+                    "hasWriteAccess" -> {
+                        val root = Uri.parse(call.argument<String>("root")!!)
+                        result.success(contentResolver.persistedUriPermissions.any { it.uri == root && it.isWritePermission })
+                    }
                     "ensureWritable" -> {
                         val root = Uri.parse(call.argument<String>("root")!!)
                         if (contentResolver.persistedUriPermissions.any { it.uri == root && it.isWritePermission }) result.success(true)
@@ -206,13 +212,34 @@ class MainActivity : AudioServiceActivity() {
                             }
                         }
                     }
+                    "requestDeviceAudio" -> {
+                        val permission = if (Build.VERSION.SDK_INT >= 33)
+                            Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+                        if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
+                            result.success(true)
+                        } else if (deviceAudioRequest != null) {
+                            result.success(false)
+                        } else {
+                            deviceAudioRequest = result
+                            requestPermissions(arrayOf(permission), 812)
+                        }
+                    }
+                    "scanDevice" -> worker.execute {
+                        try {
+                            val tracks = LibraryScanner(this) {}.scanDevice()
+                            runOnUiThread { result.success(tracks) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("scan", "No se pudo leer el audio del dispositivo", null) }
+                        }
+                    }
                     "chooseRoot" -> {
                         if (picker != null || writeRequest != null) result.error("busy", "Selector abierto", null)
                         else {
                             picker = result
+                            persistPickedFolder = call.argument<Boolean>("persist") != false
                             try {
                                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
                                         Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
                                         Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
                                 }, 810)
@@ -297,6 +324,11 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 812) {
+            val result = deviceAudioRequest
+            deviceAudioRequest = null
+            result?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        }
         if (requestCode == 811) {
             val result = notificationRequest; notificationRequest = null
             result?.success(notificationsEnabled())
@@ -328,7 +360,7 @@ class MainActivity : AudioServiceActivity() {
         val uri = data?.data
         if (resultCode != Activity.RESULT_OK || uri == null) { result.success(null); return }
         try {
-            contentResolver.takePersistableUriPermission(uri, data!!.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+            if (persistPickedFolder) contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             result.success(uri.toString())
         } catch (e: Exception) { result.error("permission", "No se pudo conservar el acceso", null) }
     }

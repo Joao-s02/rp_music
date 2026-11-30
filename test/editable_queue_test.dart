@@ -43,7 +43,7 @@ void main() {
     await audio.close();
   });
 
-  testWidgets('con repeticion desactivada vuelve al inicio en pausa', (
+  testWidgets('con repetición desactivada termina en la última canción', (
     tester,
   ) async {
     final player = FakePlayer(liveStates: true);
@@ -53,10 +53,27 @@ void main() {
     player.complete();
     await tester.pump();
     expect(player.playing, isFalse);
-    expect(player.position, Duration.zero);
-    expect(audio.mediaItem.value?.title, 'A');
+    expect(audio.mediaItem.value?.title, 'B');
     await audio.play();
     expect(player.playing, isTrue);
+    expect(audio.mediaItem.value?.title, 'A');
+    await audio.close();
+  });
+
+  testWidgets('el candado bloquea los cambios manuales de orden', (
+    tester,
+  ) async {
+    final audio = MusicHandler(player: FakePlayer())..queueOrderLocked = true;
+    await audio.select(tracks, 0);
+    final last = audio.queueEntryAt(4);
+    audio.movePending(last, 1);
+    audio.movePendingNext(last);
+    audio.shufflePending();
+    expect(pending(audio), ['B', 'C', 'D', 'E']);
+
+    audio.queueOrderLocked = false;
+    audio.movePendingNext(last);
+    expect(pending(audio), ['E', 'B', 'C', 'D']);
     await audio.close();
   });
 

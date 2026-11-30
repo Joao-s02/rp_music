@@ -727,7 +727,10 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     };
   }
 
+  bool queueOrderLocked = false;
+
   void movePending(int entry, int position) {
+    if (queueOrderLocked) return;
     final from = _entries.indexOf(entry);
     if (from <= index ||
         from < 0 ||
@@ -767,6 +770,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       skipToQueueItem(_entries.indexOf(entry));
 
   void movePendingNext(int entry) {
+    if (queueOrderLocked) return;
     if (_entries.indexOf(entry) <= index || !_entries.contains(entry)) return;
     movePending(entry, index + 1);
     _playNext.add(entry);
@@ -813,7 +817,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
 
   void shufflePending() {
     final start = index + 1;
-    if (_shuttingDown || tracks.length - start < 2) return;
+    if (_shuttingDown || queueOrderLocked || tracks.length - start < 2) return;
     final pending = {
       for (var i = start; i < tracks.length; i++) _entries[i]: tracks[i],
     };
@@ -889,9 +893,10 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       _listening.breakSegment();
       return;
     }
-    if (_listening.sample(position, _listeningClock.elapsed)) {
-      stats.record(tracks[index], DateTime.now());
-    }
+    final counted = _listening.sample(position, _listeningClock.elapsed);
+    final now = DateTime.now();
+    stats.recordPlayback(_listening.lastDelta, now);
+    if (counted) stats.record(tracks[index], now);
   }
 
   MusicHandler({
@@ -936,6 +941,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
           if (!state.playing ||
               state.processingState != ProcessingState.ready) {
             _listening.breakSegment();
+            if (!state.playing) unawaited(listeningStats?.flushPlayback());
           }
           _states.add(state);
           if (!state.playing) _cancelCrossfade();
@@ -1384,8 +1390,10 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     }
     if (index + 1 < tracks.length) {
       await skipToNext();
+    } else if (repeatMode == AudioServiceRepeatMode.all) {
+      await restartQueue();
     } else {
-      await restartQueue(autoplay: repeatMode == AudioServiceRepeatMode.all);
+      await pause();
     }
   }
 
@@ -1428,6 +1436,12 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       await onEmptyPlay?.call();
     }
     if (_shuttingDown || index < 0) return;
+    if (!_loading &&
+        index == tracks.length - 1 &&
+        player.processingState == ProcessingState.completed) {
+      await restartQueue();
+      return;
+    }
     _playIntent = true;
     if (_loading) return;
     try {
@@ -1708,6 +1722,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
 
   Future<void> _closeInternal() async {
     _shuttingDown = true;
+    final statsSaved = listeningStats?.flushPlayback();
     setSleepTimer(null);
     _crossfadeTimer?.cancel();
     _cancelCrossfade();
@@ -1719,6 +1734,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     // Silence first; saving state and native disposal happen after sound stops.
     await player.setVolume(0);
     await player.pause();
+    await statsSaved;
     await saveSession();
     await player.stop();
     if (_loading || _updatingNativeQueue) await _operations;

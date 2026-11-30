@@ -550,10 +550,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Ordenar'));
       await tester.pumpAndSettle();
+      final orderingSheet = find.byType(BottomSheet);
+      expect(orderingSheet, findsOneWidget);
       await tester.tap(
-        find.widgetWithText(
-          PopupMenuItem<VoidCallback>,
-          'Cantidad de canciones',
+        find.descendant(
+          of: orderingSheet,
+          matching: find.text('Cantidad de canciones'),
         ),
       );
       await tester.pumpAndSettle();
