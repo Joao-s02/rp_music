@@ -1,6 +1,72 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import '../themes/theme_library.dart';
+
+const musicAccentOptions = {
+  0: 'Original',
+  0xff7898ac: 'Azul grisáceo',
+  0xff839781: 'Verde salvia',
+  0xff9b8eaa: 'Malva',
+  0xffb28a81: 'Rosa arcilla',
+  0xffac986f: 'Arena',
+};
+
+Future<Color?> artworkAccent(Uint8List bytes) async {
+  final codec = await ui.instantiateImageCodec(
+    bytes,
+    targetWidth: 32,
+    targetHeight: 32,
+  );
+  try {
+    final frame = await codec.getNextFrame();
+    try {
+      final data = await frame.image.toByteData(
+        format: ui.ImageByteFormat.rawStraightRgba,
+      );
+      if (data == null) return null;
+      final counts = <int, double>{};
+      for (var i = 0; i < data.lengthInBytes; i += 4) {
+        if (data.getUint8(i + 3) < 160) continue;
+        final red = data.getUint8(i) >> 5;
+        final green = data.getUint8(i + 1) >> 5;
+        final blue = data.getUint8(i + 2) >> 5;
+        final color = Color.fromARGB(
+          255,
+          red * 32 + 16,
+          green * 32 + 16,
+          blue * 32 + 16,
+        );
+        final hsl = HSLColor.fromColor(color);
+        if (hsl.saturation < .16 ||
+            hsl.lightness < .16 ||
+            hsl.lightness > .88) {
+          continue;
+        }
+        final key = color.toARGB32();
+        counts.update(
+          key,
+          (score) => score + hsl.saturation,
+          ifAbsent: () => hsl.saturation,
+        );
+      }
+      if (counts.isEmpty) return null;
+      final color = Color(
+        counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key,
+      );
+      return HSLColor.fromColor(color)
+          .withSaturation(.36)
+          .withLightness(.53)
+          .toColor();
+    } finally {
+      frame.image.dispose();
+    }
+  } finally {
+    codec.dispose();
+  }
+}
 
 ThemeData musicTheme(
   Brightness brightness,
@@ -11,12 +77,13 @@ ThemeData musicTheme(
   final dark = brightness == Brightness.dark;
   final pureBlack = dark && amoled;
   var colors = ColorScheme.fromSeed(
-    seedColor: Color(appearance?.accent ?? accent ?? 0xff47efe0),
+    seedColor: Color(accent ?? appearance?.accent ?? 0xff47efe0),
     brightness: brightness,
   );
+  final seeded = colors;
   if (dark && appearance == null) {
     colors = colors.copyWith(
-      primary: Color(appearance?.accent ?? accent ?? 0xff47efe0),
+      primary: const Color(0xff47efe0),
       onPrimary: const Color(0xff003733),
       secondary: const Color(0xffd0bcff),
       surface: const Color(0xff10131a),
@@ -44,6 +111,14 @@ ThemeData musicTheme(
     surfaceContainerLow: palette['surfaceContainerLow'],
     surfaceContainerLowest: palette['surfaceContainerLowest'],
   );
+  if (accent != null) {
+    colors = colors.copyWith(
+      primary: seeded.primary,
+      onPrimary: seeded.onPrimary,
+      secondary: seeded.secondary,
+      onSecondary: seeded.onSecondary,
+    );
+  }
   if (pureBlack) {
     colors = colors.copyWith(
       surface: Colors.black,

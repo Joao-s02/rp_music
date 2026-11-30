@@ -404,7 +404,13 @@ void main() {
         MusicApp(library: library, audio: audio, notifications: notifications),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Listas'));
+      await tester.tap(find.text('Biblioteca').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Vista de biblioteca'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Listas').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Listas').last);
       await tester.pumpAndSettle();
       await tester.drag(find.byType(ListView), const Offset(0, -250));
       await tester.pumpAndSettle();
@@ -869,6 +875,8 @@ void main() {
     await tester.tap(find.text('Apariencia'));
     await tester.pumpAndSettle();
     final toggle = find.byKey(const ValueKey('artist-photo-consent'));
+    await tester.scrollUntilVisible(toggle, 160);
+    await tester.pumpAndSettle();
     expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
@@ -888,6 +896,8 @@ void main() {
     await tester.tap(find.text('Ajustes'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apariencia'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(toggle, 160);
     await tester.pumpAndSettle();
     await tester.tap(toggle);
     await tester.pumpAndSettle();

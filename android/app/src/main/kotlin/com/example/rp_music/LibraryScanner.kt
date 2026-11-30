@@ -35,7 +35,7 @@ class LibraryScanner(private val context: Context,
             val old = known[file["id"]] ?: return null
             val modified = (file["modifiedMs"] as Number).toLong()
             return old.takeIf { old["metadataLoaded"] == true &&
-                ((old["metadataVersion"] as? Number)?.toInt() ?: 0) >= 2 && modified > 0 &&
+                ((old["metadataVersion"] as? Number)?.toInt() ?: 0) >= 3 && modified > 0 &&
                 (old["modifiedMs"] as? Number)?.toLong() == modified &&
                 (old["size"] as? Number)?.toLong() == (file["size"] as Number).toLong() }
         }
@@ -115,7 +115,11 @@ class LibraryScanner(private val context: Context,
             val pathColumn = if (modern) MediaStore.MediaColumns.RELATIVE_PATH else "_data"
             val columns = arrayOf("_id", "_display_name", "title", "artist", "album",
                 "duration", "_size", "date_modified", "track", pathColumn)
-            val cursor = context.contentResolver.query(uri, columns, null, null, null)
+            val cursor = try {
+                context.contentResolver.query(uri, columns + "genre", null, null, null)
+            } catch (_: IllegalArgumentException) {
+                context.contentResolver.query(uri, columns, null, null, null)
+            }
             if (cursor == null) {
                 skipped++
                 continue
@@ -140,7 +144,8 @@ class LibraryScanner(private val context: Context,
                         "modifiedMs" to (it.getLong(7) * 1000),
                         "trackNumber" to (number % 1000), "discNumber" to (number / 1000),
                         "folder" to "$storageKey:$relative", "metadataLoaded" to true,
-                        "metadataVersion" to 2,
+                        "metadataVersion" to 3,
+                        "genre" to (if (it.columnCount > 10) it.getString(10).orEmpty() else ""),
                     ))
                 }
             }
@@ -159,7 +164,7 @@ class LibraryScanner(private val context: Context,
                 val mediaUri = MediaStore.getMediaUri(context, Uri.parse(file["id"] as String))
                 if (mediaUri != null) {
                     val columns = arrayOf(MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST,
-                        MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION, "album_artist", MediaStore.Audio.Media.TRACK)
+                        MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION, "album_artist", MediaStore.Audio.Media.TRACK, "genre")
                     context.contentResolver.query(mediaUri, columns, null, null, null)?.use { cursor ->
                         if (cursor.moveToFirst() && !cursor.isNull(3) && cursor.getLong(3) > 0) {
                             val data = file.toMutableMap()
@@ -167,12 +172,13 @@ class LibraryScanner(private val context: Context,
                                 cursor.getString(index)?.takeIf { it.isNotBlank() && it != "<unknown>" }?.let { data[field] = it }
                             }
                             cursor.getString(4)?.takeIf { it.isNotBlank() && it != "<unknown>" }?.let { data["albumArtist"] = it }
+                            data["genre"] = cursor.getString(6).orEmpty()
                             val track = cursor.getInt(5)
                             data["trackNumber"] = track % 1000
                             data["discNumber"] = track / 1000
                             data["durationMs"] = cursor.getLong(3)
                             data["metadataLoaded"] = true
-                            data["metadataVersion"] = 2
+                            data["metadataVersion"] = 3
                             return data to false
                         }
                     }
@@ -184,14 +190,15 @@ class LibraryScanner(private val context: Context,
             retriever.setDataSource(context, Uri.parse(file["id"] as String))
             val data = file.toMutableMap()
             for ((field, key) in listOf("title" to MediaMetadataRetriever.METADATA_KEY_TITLE,
-                "artist" to MediaMetadataRetriever.METADATA_KEY_ARTIST, "album" to MediaMetadataRetriever.METADATA_KEY_ALBUM, "albumArtist" to MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)) {
+                "artist" to MediaMetadataRetriever.METADATA_KEY_ARTIST, "album" to MediaMetadataRetriever.METADATA_KEY_ALBUM, "albumArtist" to MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST,
+                "genre" to MediaMetadataRetriever.METADATA_KEY_GENRE)) {
                 retriever.extractMetadata(key)?.takeIf { it.isNotBlank() }?.let { data[field] = it }
             }
             data["trackNumber"] = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)?.substringBefore("/")?.toIntOrNull() ?: 0
             data["discNumber"] = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)?.substringBefore("/")?.toIntOrNull() ?: 0
             data["durationMs"] = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
             data["metadataLoaded"] = true
-            data["metadataVersion"] = 2
+            data["metadataVersion"] = 3
             return data to false
         } catch (e: Exception) { return file to true }
         finally { retriever.release() }

@@ -59,8 +59,6 @@ Future<void> showPlaybackQueue(
 
 enum _QueueAction { next, up, down, remove }
 
-enum _QueueMenuAction { shuffle, clear }
-
 Future<T?> showTrackContextMenu<T>(
   BuildContext context,
   Offset position,
@@ -189,8 +187,11 @@ class _PlaybackQueueState extends State<PlaybackQueue> {
             ListTile(
               title: const Text('Cola en curso'),
               subtitle: audio.shuffle ? const Text('Aleatorio activado') : null,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Wrap(
+                alignment: WrapAlignment.end,
                 children: [
                   IconButton(
                     isSelected: audio.queueOrderLocked,
@@ -230,24 +231,17 @@ class _PlaybackQueueState extends State<PlaybackQueue> {
                       );
                     },
                   ),
-                  PopupMenuButton<_QueueMenuAction>(
-                    tooltip: 'Opciones de la cola',
-                    enabled: entries.isNotEmpty,
-                    onSelected: (action) => switch (action) {
-                      _QueueMenuAction.shuffle => audio.shufflePending(),
-                      _QueueMenuAction.clear => audio.clearPending(),
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: _QueueMenuAction.shuffle,
-                        enabled: !audio.queueOrderLocked && entries.length > 1,
-                        child: const Text('Mezclar cola'),
-                      ),
-                      const PopupMenuItem(
-                        value: _QueueMenuAction.clear,
-                        child: Text('Vaciar pendientes'),
-                      ),
-                    ],
+                  IconButton(
+                    tooltip: 'Mezclar cola',
+                    icon: const Icon(Icons.shuffle_rounded),
+                    onPressed: !audio.queueOrderLocked && entries.length > 1
+                        ? audio.shufflePending
+                        : null,
+                  ),
+                  IconButton(
+                    tooltip: 'Vaciar pendientes',
+                    icon: const Icon(Icons.playlist_remove_rounded),
+                    onPressed: entries.isNotEmpty ? audio.clearPending : null,
                   ),
                   if (onClose != null)
                     IconButton(

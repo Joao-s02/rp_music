@@ -201,6 +201,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   bool _nativeQueueDirty = false;
   int crossfadeSeconds = 0;
   int crossfadeLength = 5;
+  bool manualCrossfade = false;
   Timer? _crossfadeTimer;
   AudioPlayer? _incoming;
   int? _incomingEntry;
@@ -208,6 +209,10 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   bool _incomingStarted = false;
   int? _failedCrossfadeEntry;
   double _fadeProgress = 0;
+  Duration _activeFadeLength = Duration.zero;
+  AudioPlayer? _outgoing;
+  double _outgoingGain = 1;
+  Duration _manualFadeLength = Duration.zero;
 
   late final LocalStore? _playbackSettings = sessionStore == null
       ? null
@@ -282,6 +287,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     if (equalizerEnabled) await _refreshEqualizer();
     final length = settings?['crossfadeLength'];
     crossfadeLength = length is int ? length.clamp(1, 12) : 5;
+    manualCrossfade = settings?['manualCrossfade'] == true;
     if (!_shuttingDown) _setCrossfade(settings?['crossfadeEnabled'] == true);
   }
 
@@ -289,6 +295,14 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     if (seconds != null) crossfadeLength = seconds.clamp(1, 12);
     _setCrossfade(enabled);
     _refreshNativeQueue();
+    await _savePlaybackSettings();
+  }
+
+  Future<void> setManualCrossfade(bool enabled) async {
+    manualCrossfade = enabled;
+    if (!enabled && (_outgoing != null || (_loading && _incoming != null))) {
+      _cancelCrossfade();
+    }
     await _savePlaybackSettings();
   }
 
@@ -335,6 +349,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     try {
       await _playbackSettings?.save({
         'crossfadeEnabled': crossfadeSeconds > 0,
+        'manualCrossfade': manualCrossfade,
         'gapless': gapless,
         'equalizerEnabled': equalizerEnabled,
         'equalizerGains': equalizerGains,
@@ -358,14 +373,16 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void _setCrossfade(bool enabled) {
-    _cancelCrossfade();
+    if (_incomingEntry != null) _cancelCrossfade();
     _failedCrossfadeEntry = null;
     crossfadeSeconds = enabled ? crossfadeLength : 0;
     _refreshCrossfadeTimer();
   }
 
   void _refreshCrossfadeTimer() {
-    if (crossfadeSeconds > 0 && player.playing && !_shuttingDown) {
+    if ((crossfadeSeconds > 0 || _outgoing != null) &&
+        player.playing &&
+        !_shuttingDown) {
       _crossfadeTimer ??= Timer.periodic(
         const Duration(milliseconds: 50),
         (_) => _tickCrossfade(),
@@ -377,12 +394,22 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void _cancelCrossfade() {
+    final outgoing = _outgoing;
+    _outgoing = null;
+    _manualFadeLength = Duration.zero;
+    if (outgoing != null) {
+      _fadeProgress = 0;
+      unawaited(outgoing.dispose().catchError((Object _) {}));
+      _setPlayerVolume(player, _appVolume * _currentGain);
+      _refreshCrossfadeTimer();
+    }
     final incoming = _incoming;
     if (incoming == null) return;
     _incoming = null;
     _incomingEntry = null;
     _incomingReady = false;
     _incomingStarted = false;
+    _activeFadeLength = Duration.zero;
     _fadeProgress = 0;
     unawaited(incoming.dispose().catchError((Object _) {}));
     _setPlayerVolume(player, _appVolume * _currentGain);
@@ -405,6 +432,20 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       index + 1 < tracks.length;
 
   void _tickCrossfade() {
+    if (_loading || _listeningSeeks > 0) return;
+    if (_outgoing != null) {
+      if (player.processingState != ProcessingState.ready) return;
+      _fadeProgress =
+          (player.position.inMicroseconds / _manualFadeLength.inMicroseconds)
+              .clamp(0.0, 1.0);
+      if (_fadeProgress == 1 ||
+          _outgoing?.processingState == ProcessingState.completed) {
+        _cancelCrossfade();
+      } else {
+        _updateFadeVolumes();
+      }
+      return;
+    }
     final duration = player.duration;
     if (!_canCrossfade ||
         duration == null ||
@@ -424,17 +465,13 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     }
     if (_incomingEntry != nextEntry) _cancelCrossfade();
     if (_failedCrossfadeEntry == nextEntry) return;
-    if (_incoming == null && remaining > fade) {
+    if (_incoming == null && remaining > Duration.zero) {
       unawaited(_prepareCrossfade(nextEntry, tracks[index + 1], fade));
       return;
     }
     final incoming = _incoming;
     if (incoming == null || !_incomingReady || remaining > fade) return;
     if (!_incomingStarted) {
-      if (remaining < fade - const Duration(milliseconds: 300)) {
-        _cancelCrossfade();
-        return;
-      }
       _incomingStarted = true;
       unawaited(
         incoming.play().catchError((Object error) {
@@ -450,14 +487,30 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       _updateFadeVolumes();
       return;
     }
-    _fadeProgress = (1 - remaining.inMilliseconds / fade.inMilliseconds).clamp(
-      0.0,
-      1.0,
-    );
+    if (_activeFadeLength == Duration.zero) {
+      _activeFadeLength = remaining > fade ? fade : remaining;
+    }
+    _fadeProgress =
+        (1 -
+                remaining.inMicroseconds /
+                    _activeFadeLength.inMicroseconds.clamp(
+                      1,
+                      fade.inMicroseconds,
+                    ))
+            .clamp(0.0, 1.0);
     _updateFadeVolumes();
   }
 
   void _updateFadeVolumes() {
+    final outgoing = _outgoing;
+    if (outgoing != null) {
+      _setPlayerVolume(
+        outgoing,
+        _appVolume * _outgoingGain * (1 - _fadeProgress),
+      );
+      _setPlayerVolume(player, _appVolume * _currentGain * _fadeProgress);
+      return;
+    }
     _setPlayerVolume(player, _appVolume * _currentGain * (1 - _fadeProgress));
     final incoming = _incoming;
     if (incoming != null) {
@@ -465,37 +518,46 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     }
   }
 
-  Future<void> _prepareCrossfade(int entry, Track track, Duration fade) async {
+  Future<Duration?> _prepareCrossfade(
+    int? entry,
+    Track track,
+    Duration fade,
+  ) async {
     AudioPlayer? incoming;
     try {
-      incoming = _createCrossfadePlayer();
+      final candidate = _createCrossfadePlayer();
+      if (identical(candidate, player)) return null;
+      incoming = candidate;
       _incoming = incoming;
       _incomingEntry = entry;
       await incoming.setVolume(0);
       final gain = await _gainFor(track);
-      if (_incoming != incoming) return;
+      if (_incoming != incoming) return null;
       _incomingGain = gain;
-      if (!identical(_incoming, incoming)) return;
-      final duration = await incoming
-          .setAudioSources([_sourceFor(track)])
-          .timeout(const Duration(seconds: 10));
-      if (!identical(_incoming, incoming)) return;
-      if (duration != null && duration > fade * 2) {
+      if (!identical(_incoming, incoming)) return null;
+      final source = _sourceFor(track);
+      final load = _supportsNativeQueue
+          ? incoming.setAudioSources([source])
+          : incoming.setAudioSource(source);
+      final duration = await load.timeout(const Duration(seconds: 10));
+      if (!identical(_incoming, incoming)) return null;
+      if (entry == null || (duration != null && duration > fade * 2)) {
         await _applyAndroidEqualizer(
           incoming,
           equalizerEnabled,
           equalizerGains,
         );
-        if (_incoming != incoming) return;
+        if (_incoming != incoming) return null;
         _incomingReady = true;
-        return;
+        return duration;
       }
     } catch (error) {
-      if (!identical(_incoming, incoming)) return;
+      if (!identical(_incoming, incoming)) return null;
       recordEvent('Preparación del fundido fallida: ${error.runtimeType}');
     }
     _failedCrossfadeEntry = entry;
     _cancelCrossfade();
+    return null;
   }
 
   IndexedAudioSource _sourceFor(Track track) => AudioSource.uri(
@@ -506,7 +568,8 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
 
   bool _finishCrossfade() {
     final incoming = _incoming;
-    if (!_canCrossfade ||
+    if (_outgoing != null ||
+        !_canCrossfade ||
         incoming == null ||
         !_incomingStarted ||
         incoming.processingState != ProcessingState.ready ||
@@ -521,6 +584,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     _incomingEntry = null;
     _incomingReady = false;
     _incomingStarted = false;
+    _activeFadeLength = Duration.zero;
     _failedCrossfadeEntry = null;
     _fadeProgress = 0;
     _player = incoming;
@@ -944,7 +1008,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
             if (!state.playing) unawaited(listeningStats?.flushPlayback());
           }
           _states.add(state);
-          if (!state.playing) _cancelCrossfade();
+          if (!state.playing && !_loading) _cancelCrossfade();
           _refreshCrossfadeTimer();
           _publish();
         }),
@@ -1045,6 +1109,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       return;
     }
     if (_finishCrossfade()) return;
+    _cancelCrossfade();
     if (_loadedEntry case final entry?) {
       _previousTracks.add(entry);
       if (_previousTracks.length > 300) _previousTracks.removeAt(0);
@@ -1190,6 +1255,14 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   }) {
     if (_shuttingDown) return Future.value();
     if (selected < 0 || selected >= source.length) return Future.value();
+    final manualFade =
+        autoplay &&
+        initialPosition == Duration.zero &&
+        !_loading &&
+        manualCrossfade &&
+        player.playing &&
+        player.processingState == ProcessingState.ready &&
+        source[selected].id != mediaItem.value?.id;
     _cancelCrossfade();
     _failedCrossfadeEntry = null;
     final sameQueue =
@@ -1240,7 +1313,54 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     _playIntent = autoplay;
     final operation = _operations.then((_) async {
       if (generation != _generation) return;
-      await player.pause();
+      Duration? crossfadeDuration;
+      var fading = false;
+      if (manualFade && _playIntent && manualCrossfade) {
+        final outgoing = player;
+        final cursor = _supportsNativeQueue ? outgoing.currentIndex ?? 0 : 0;
+        crossfadeDuration = await _prepareCrossfade(null, track, Duration.zero);
+        if (generation != _generation) return;
+        if (_incomingReady &&
+            _supportsNativeQueue &&
+            outgoing.audioSources.length > cursor + 1) {
+          try {
+            await outgoing.removeAudioSourceAt(cursor + 1);
+          } catch (_) {
+            _cancelCrossfade();
+          }
+          if (generation != _generation) return;
+        }
+        final incoming = _incoming;
+        final desired = Duration(seconds: crossfadeLength);
+        final remaining =
+            (outgoing.duration ?? (outgoing.position + desired)) -
+            outgoing.position;
+        if (_incomingReady &&
+            incoming != null &&
+            _playIntent &&
+            outgoing.playing &&
+            (!_supportsNativeQueue || (outgoing.currentIndex ?? 0) == cursor) &&
+            outgoing.processingState == ProcessingState.ready &&
+            remaining > Duration.zero) {
+          _manualFadeLength = remaining < desired ? remaining : desired;
+          if (crossfadeDuration != null &&
+              crossfadeDuration > Duration.zero &&
+              crossfadeDuration < _manualFadeLength) {
+            _manualFadeLength = crossfadeDuration;
+          }
+          _outgoing = outgoing;
+          _outgoingGain = _currentGain;
+          _player = incoming;
+          _currentGain = _incomingGain;
+          _incoming = null;
+          _incomingReady = false;
+          fading = true;
+          _observePlayer();
+        } else {
+          _cancelCrossfade();
+        }
+      }
+      if (!fading) await player.pause();
       if (generation != _generation) return;
       final nextQueue = tracks.map(_mediaItem).toList();
       final previousQueue = queue.value;
@@ -1254,28 +1374,30 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       try {
         final loadWatch = Stopwatch()..start();
         final failure = Completer<Duration?>();
-        if (!_serializeNativeLoads) _pendingLoadFailure = failure;
-        Duration? duration;
+        if (!_serializeNativeLoads && !fading) _pendingLoadFailure = failure;
+        Duration? duration = crossfadeDuration;
         try {
-          // Android emits an unscoped error when a native load is aborted.
-          // Let the current load settle before starting its replacement.
-          _currentGain = await _gainFor(track);
-          if (generation != _generation) return;
-          _setPlayerVolume(player, _appVolume * _currentGain);
-          final nativeLoad = _supportsNativeQueue
-              ? player.setAudioSources([
-                  _sourceFor(track),
-                ], initialPosition: initialPosition)
-              : player.setAudioSource(
-                  _sourceFor(track),
-                  initialPosition: initialPosition,
-                );
-          final loading = _serializeNativeLoads
-              ? nativeLoad
-              : Future.any<Duration?>([nativeLoad, failure.future]);
-          duration = await (Platform.isWindows
-              ? loading.timeout(const Duration(seconds: 30))
-              : loading);
+          if (!fading) {
+            // Android emits an unscoped error when a native load is aborted.
+            // Let the current load settle before starting its replacement.
+            _currentGain = await _gainFor(track);
+            if (generation != _generation) return;
+            _setPlayerVolume(player, _appVolume * _currentGain);
+            final nativeLoad = _supportsNativeQueue
+                ? player.setAudioSources([
+                    _sourceFor(track),
+                  ], initialPosition: initialPosition)
+                : player.setAudioSource(
+                    _sourceFor(track),
+                    initialPosition: initialPosition,
+                  );
+            final loading = _serializeNativeLoads
+                ? nativeLoad
+                : Future.any<Duration?>([nativeLoad, failure.future]);
+            duration = await (Platform.isWindows
+                ? loading.timeout(const Duration(seconds: 30))
+                : loading);
+          }
         } finally {
           if (identical(_pendingLoadFailure, failure)) {
             _pendingLoadFailure = null;
@@ -1318,6 +1440,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
           errors.add(
             'El motor de audio no pudo cargar «${track.title}». Consulta el diagnóstico en Ajustes.',
           );
+          _cancelCrossfade();
           if (continueOnError && index + 1 < tracks.length) {
             unawaited(skipToNext());
           }
@@ -1450,6 +1573,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       await playback;
     } catch (error) {
       _recordPlaybackError(error);
+      _cancelCrossfade();
       errors.add('No se pudo iniciar el audio.');
     }
   }
@@ -1475,6 +1599,8 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     } finally {
       _listeningSeeks--;
     }
+    _failedCrossfadeEntry = null;
+    _tickCrossfade();
     if (sessionStore != null) {
       _seekCheckpoint?.cancel();
       _seekCheckpoint = Timer(

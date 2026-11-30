@@ -4,6 +4,12 @@ Reproductor local para Android y Windows. Abre tu biblioteca y escucha música s
 
 [Descargas para Android universal, ARM64 y Windows](https://github.com/Joao-s02/rp_music/releases/latest) · [Documentación](docs/README.md)
 
+## RP Music 0.5.9 Beta
+
+Mix diario genera una selección local con un collage interactivo y permite guardarla en Biblioteca → Listas. También incluye nuevos tonos, colores por carátula, fundidos manuales y controles directos de cola.
+
+[Qué cambió](docs/CAMBIOS-0.5.9.md) · [Pruebas](docs/PRUEBAS-0.5.9.md) · [Uso](docs/USO.md)
+
 ## RP Music 0.5.8 Beta
 
 Perfil local, hábitos y rachas de escucha, copia de estadísticas, filtros de biblioteca y nuevos controles de cola.

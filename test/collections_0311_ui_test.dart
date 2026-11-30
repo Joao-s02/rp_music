@@ -57,6 +57,12 @@ void main() {
           child: MusicApp(library: library, audio: audio),
         ),
       );
+      await tester.tap(find.text('Biblioteca').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Vista de biblioteca'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Listas').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Listas').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Noches favoritas').first);

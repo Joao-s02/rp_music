@@ -106,7 +106,7 @@ ScanResult scanDirectory(
     final previous = known[file.id];
     if (previous != null &&
         previous.metadataLoaded &&
-        previous.metadataVersion >= 2 &&
+        previous.metadataVersion >= 3 &&
         previous.size == file.size &&
         previous.modifiedMs == file.modifiedMs &&
         file.modifiedMs > 0) {
@@ -127,13 +127,14 @@ ScanResult scanDirectory(
               ? tags.album!
               : 'Sin álbum',
           albumArtist: tags.albumArtist ?? mp4AlbumArtist(File(file.id)) ?? '',
+          genre: tags.genres.join("; "),
           trackNumber: tags.trackNumber ?? 0,
           discNumber: tags.discNumber ?? 0,
           durationMs: tags.duration?.inMilliseconds ?? 0,
           size: file.size,
           modifiedMs: file.modifiedMs,
           metadataLoaded: true,
-          metadataVersion: 2,
+          metadataVersion: 3,
         );
       } catch (_) {
         skipped++;

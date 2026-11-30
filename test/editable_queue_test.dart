@@ -133,6 +133,60 @@ void main() {
     },
   );
 
+  testWidgets('adelantar al tramo final inicia un fundido más corto', (
+    tester,
+  ) async {
+    final outgoing = FakePlayer(liveStates: true);
+    final incoming = FakePlayer(liveStates: true);
+    final audio = MusicHandler(
+      player: outgoing,
+      crossfadePlayerFactory: () => incoming,
+    );
+    await audio.select(tracks, 0);
+    await audio.setCrossfade(enabled: true, seconds: 5);
+    await audio.seek(const Duration(seconds: 28));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(incoming.playing, isTrue);
+    expect(outgoing.volume, 1);
+    outgoing.currentPosition = const Duration(seconds: 29);
+    incoming.currentPosition = const Duration(seconds: 1);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(outgoing.volume, closeTo(.5, .001));
+    expect(incoming.volume, closeTo(.5, .001));
+    outgoing.complete();
+    await tester.pump();
+    expect(audio.player, same(incoming));
+    expect(audio.mediaItem.value?.title, 'B');
+    await audio.close();
+  });
+
+  testWidgets('el cambio manual funde con el fundido automático desactivado', (
+    tester,
+  ) async {
+    final outgoing = FakePlayer(liveStates: true);
+    final incoming = FakePlayer(liveStates: true);
+    final audio = MusicHandler(
+      player: outgoing,
+      crossfadePlayerFactory: () => incoming,
+    );
+    await audio.select(tracks, 0);
+    await audio.setManualCrossfade(true);
+    await audio.skipToNext();
+    await tester.pump();
+    expect(audio.crossfadeSeconds, 0);
+    expect(audio.mediaItem.value?.title, 'B');
+    expect(outgoing.playing, isTrue);
+    expect(incoming.volume, 0);
+    incoming.currentPosition = const Duration(milliseconds: 2500);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(outgoing.volume, closeTo(.5, .001));
+    expect(incoming.volume, closeTo(.5, .001));
+    await audio.setManualCrossfade(false);
+    expect(outgoing.calls, contains('dispose'));
+    expect(incoming.volume, 1);
+    await audio.close();
+  });
+
   testWidgets('pulsación larga y clic derecho comparten acciones de cola', (
     tester,
   ) async {

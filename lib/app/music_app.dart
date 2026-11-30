@@ -2,6 +2,8 @@ import 'statistics_view.dart';
 import 'statistics_backup_settings.dart';
 import '../data/replay_gain.dart';
 import 'playback_queue.dart';
+import 'daily_mix_view.dart';
+import 'song_transition.dart';
 import '../artists/artist_portraits.dart';
 import 'pulse_surface.dart';
 import 'expanded_player.dart';
@@ -41,7 +43,7 @@ import '../platform/android_notifications.dart';
 
 import 'dart:io';
 
-class MusicApp extends StatelessWidget {
+class MusicApp extends StatefulWidget {
   const MusicApp({
     super.key,
     required this.library,
@@ -54,36 +56,100 @@ class MusicApp extends StatelessWidget {
   final AndroidNotifications? notifications;
   final UpdateController? updates;
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([library, library.themes]),
-    builder: (context, _) {
-      final theme = library.themes.active;
-      return MaterialApp(
-        title: 'RP Music',
-        debugShowCheckedModeBanner: false,
-        theme: musicTheme(Brightness.light, null, appearance: theme),
-        darkTheme: musicTheme(
-          Brightness.dark,
-          null,
-          appearance: theme,
-          amoled: library.amoled,
-        ),
-        themeMode: library.dark ? ThemeMode.dark : ThemeMode.light,
-        builder: (context, child) => InterfaceScale(
-          scale: library.interfaceScalePercent / 100,
-          child: ThemeBackdrop(child: child!),
-        ),
-        home: library.needsWelcome
-            ? WelcomeView(library: library, notifications: notifications)
-            : MusicHome(
-                library: library,
-                audio: audio,
-                notifications: notifications,
-                updates: updates,
-              ),
-      );
-    },
-  );
+  State<MusicApp> createState() => _MusicAppState();
+}
+
+class _MusicAppState extends State<MusicApp> {
+  LibraryController? _accentLibrary;
+  String? _accentTrack;
+  Future<Color?>? _coverAccent;
+
+  Future<Color?>? _accentFor(String? id) {
+    if (_accentTrack != id || _accentLibrary != widget.library) {
+      _accentLibrary = widget.library;
+      _accentTrack = id;
+      _coverAccent = id == null ? null : _readAccent(id);
+    }
+    return _coverAccent;
+  }
+
+  Future<Color?> _readAccent(String id) async {
+    try {
+      final bytes = await widget.library.artwork(id);
+      return bytes == null ? null : await artworkAccent(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final library = widget.library;
+    final audio = widget.audio;
+    return ListenableBuilder(
+      listenable: Listenable.merge([library, library.themes]),
+      builder: (context, _) {
+        final theme = library.themes.active;
+        return StreamBuilder(
+          stream: library.artworkColors ? audio.mediaItem : null,
+          initialData: audio.mediaItem.value,
+          builder: (context, item) {
+            final trackId = library.artworkColors
+                ? audio.mediaItem.value?.id
+                : null;
+            return FutureBuilder<Color?>(
+              future: _accentFor(trackId),
+              builder: (context, cover) {
+                final accent =
+                    (cover.connectionState == ConnectionState.done
+                            ? cover.data
+                            : null)
+                        ?.toARGB32() ??
+                    (musicAccentOptions.containsKey(library.accentColor) &&
+                            library.accentColor != 0
+                        ? library.accentColor
+                        : null);
+                return MaterialApp(
+                  title: 'RP Music',
+                  debugShowCheckedModeBanner: false,
+                  theme: musicTheme(
+                    Brightness.light,
+                    accent,
+                    appearance: theme,
+                  ),
+                  darkTheme: musicTheme(
+                    Brightness.dark,
+                    accent,
+                    appearance: theme,
+                    amoled: library.amoled,
+                  ),
+                  themeAnimationDuration: library.animateTabChanges
+                      ? kThemeAnimationDuration
+                      : Duration.zero,
+                  themeMode: library.dark ? ThemeMode.dark : ThemeMode.light,
+                  builder: (context, child) => InterfaceScale(
+                    scale: library.interfaceScalePercent / 100,
+                    child: ThemeBackdrop(child: child!),
+                  ),
+                  home: library.needsWelcome
+                      ? WelcomeView(
+                          library: library,
+                          notifications: widget.notifications,
+                        )
+                      : MusicHome(
+                          library: library,
+                          audio: audio,
+                          notifications: widget.notifications,
+                          updates: widget.updates,
+                        ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
 }
 
 class MusicHome extends StatefulWidget {
@@ -185,12 +251,12 @@ class _MusicHomeState extends State<MusicHome>
   final search = TextEditingController();
   LibraryController get library => widget.library;
   MusicHandler get audio => widget.audio;
-  static const labels = ['Biblioteca', 'Estadísticas', 'Listas', 'Ajustes'];
-  static const iconSlots = ['library', 'statistics', 'playlists', 'settings'];
+  static const labels = ['Biblioteca', 'Estadísticas', 'Mix diario', 'Ajustes'];
+  static const iconSlots = ['library', 'statistics', 'dailyMix', 'settings'];
   static const icons = [
     Icons.library_music_outlined,
     Icons.bar_chart_rounded,
-    Icons.queue_music,
+    Icons.auto_awesome_rounded,
     Icons.settings_outlined,
   ];
   @override
@@ -265,6 +331,9 @@ class _MusicHomeState extends State<MusicHome>
       hideNavigation = false;
     });
   }
+
+  static const playlistsCategory = 5;
+  bool get showingPlaylists => page == 0 && view == playlistsCategory;
 
   bool get showingAlbum => page == 0 && view == 1 && group != null;
 
@@ -371,12 +440,12 @@ class _MusicHomeState extends State<MusicHome>
                     if (!showingAlbum)
                       ClipRect(
                         child: AnimatedAlign(
-                          key: page == 2
+                          key: showingPlaylists
                               ? const ValueKey('playlist-tools')
                               : null,
                           alignment: Alignment.topCenter,
                           heightFactor:
-                              page == 2 &&
+                              showingPlaylists &&
                                   (group != null ||
                                       (!desktop && hideNavigation))
                               ? 0
@@ -413,7 +482,9 @@ class _MusicHomeState extends State<MusicHome>
                                       children: [
                                         if (page == 0 &&
                                             group == null &&
-                                            library.hasLibrary)
+                                            (library.hasLibrary ||
+                                                showingPlaylists ||
+                                                library.playlists.isNotEmpty))
                                           libraryViewSelector()
                                         else
                                           Text(
@@ -436,7 +507,7 @@ class _MusicHomeState extends State<MusicHome>
                                       ],
                                     ),
                                   ),
-                                  if (page == 0)
+                                  if (page == 0 && !showingPlaylists)
                                     IconButton(
                                       tooltip: searchExpanded
                                           ? 'Cerrar búsqueda'
@@ -449,7 +520,7 @@ class _MusicHomeState extends State<MusicHome>
                                             ),
                                       onPressed: toggleSearch,
                                     ),
-                                  if (page == 2 && group == null) ...[
+                                  if (showingPlaylists && group == null) ...[
                                     playlistOrderingControls(),
                                     IconButton(
                                       tooltip: 'Nueva lista',
@@ -520,7 +591,11 @@ class _MusicHomeState extends State<MusicHome>
                                   library: library,
                                   audio: audio,
                                 ),
-                                2 => playlistView(),
+                                2 => DailyMixView(
+                                  library: library,
+                                  audio: audio,
+                                  saveAsPlaylist: saveMixAsPlaylist,
+                                ),
                                 _ => settingsView(),
                               },
                             ),
@@ -590,7 +665,7 @@ class _MusicHomeState extends State<MusicHome>
         child: PlayerKeyboard(
           audio: audio,
           onEscape: dismissHome,
-          onSearch: page == 0 && !showingAlbum
+          onSearch: page == 0 && !showingAlbum && !showingPlaylists
               ? () {
                   if (searchExpanded) {
                     searchFocus.requestFocus();
@@ -654,6 +729,7 @@ class _MusicHomeState extends State<MusicHome>
     'Artistas',
     'Carpetas',
     'Favoritos',
+    'Listas',
   ];
 
   TextStyle? get headerTextStyle => MediaQuery.sizeOf(context).width >= 850
@@ -666,10 +742,11 @@ class _MusicHomeState extends State<MusicHome>
     Icons.person_outline_rounded,
     Icons.folder_outlined,
     Icons.favorite_outline,
+    Icons.queue_music,
   ];
 
   Widget librarySearchBar() {
-    final field = page == 0 && searchExpanded
+    final field = page == 0 && !showingPlaylists && searchExpanded
         ? Padding(
             key: const ValueKey('library-search'),
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
@@ -716,6 +793,13 @@ class _MusicHomeState extends State<MusicHome>
       } else {
         _categoryTransition.value = 1;
       }
+      if (value == playlistsCategory) {
+        debounce?.cancel();
+        search.clear();
+        searchFocus.unfocus();
+        searchExpanded = false;
+        query = '';
+      }
       view = value;
       group = null;
     });
@@ -725,6 +809,7 @@ class _MusicHomeState extends State<MusicHome>
     final selected = await showModalBottomSheet<int>(
       context: context,
       showDragHandle: true,
+      scrollControlDisabledMaxHeightRatio: .85,
       builder: (sheet) {
         final colors = Theme.of(sheet).colorScheme;
         return SafeArea(
@@ -825,7 +910,9 @@ class _MusicHomeState extends State<MusicHome>
   Future<void> openLibraryOptions() async {
     final hasRoot = library.hasLibrary;
     final canFilter =
-        hasRoot && (view == 0 || view == 4 || (view != 1 && group != null));
+        hasRoot &&
+        !showingPlaylists &&
+        (view == 0 || view == 4 || (view != 1 && group != null));
     final filter = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
@@ -978,7 +1065,7 @@ class _MusicHomeState extends State<MusicHome>
     if (library.loading) {
       return empty('Abriendo tu biblioteca…', Icons.library_music_outlined);
     }
-    if (!library.hasLibrary) {
+    if (!library.hasLibrary && !showingPlaylists) {
       return EmptyLibrary(
         onChoose: library.choosing ? null : library.chooseRoot,
         onScanDevice: library.choosing ? null : library.useDeviceLibrary,
@@ -1018,6 +1105,7 @@ class _MusicHomeState extends State<MusicHome>
     }
     final filtered = library.tracks.where(matchesSearch);
     final content = switch (view) {
+      playlistsCategory => playlistView(),
       0 => trackList(filtered.toList(), allowPullToRefresh: true),
       4 => trackList(
         filtered
@@ -1582,7 +1670,9 @@ class _MusicHomeState extends State<MusicHome>
               ],
             );
     }
-    tracks = library.ordered(tracks);
+    if (library.playlistMeta[playlist]?['keepTrackOrder'] != true) {
+      tracks = library.ordered(tracks);
+    }
     final list = ListView.builder(
       physics: allowPullToRefresh
           ? const AlwaysScrollableScrollPhysics()
@@ -1664,6 +1754,8 @@ class _MusicHomeState extends State<MusicHome>
       final name = group!;
       final missing = library.missingInPlaylist(name);
       final tracks = library.playlistTracks(name);
+      final keepTrackOrder =
+          library.playlistMeta[name]?['keepTrackOrder'] == true;
       final minutes =
           tracks.fold<int>(0, (sum, t) => sum + t.durationMs) ~/ 60000;
       return Column(
@@ -1677,7 +1769,7 @@ class _MusicHomeState extends State<MusicHome>
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                trackOrderingControls(),
+                if (!keepTrackOrder) trackOrderingControls(),
                 PopupMenuButton<String>(
                   tooltip: 'Opciones de la lista',
                   icon: const ThemeIcon('more', Icons.more_vert),
@@ -1744,7 +1836,10 @@ class _MusicHomeState extends State<MusicHome>
                         ? null
                         : () {
                             audio.shuffle = false;
-                            audio.select(library.ordered(tracks), 0);
+                            audio.select(
+                              keepTrackOrder ? tracks : library.ordered(tracks),
+                              0,
+                            );
                           },
                     icon: const ThemeIcon('play', Icons.play_arrow),
                     label: const Text('Reproducir'),
@@ -1953,6 +2048,35 @@ class _MusicHomeState extends State<MusicHome>
     await library.deletePlaylist(name);
   }
 
+  Future<void> saveMixAsPlaylist(String suggestion, List<String> ids) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _PlaylistDialog(initialName: suggestion),
+    );
+    if (name == null || !mounted) return;
+    try {
+      await library.createPlaylistWithTracks(name, ids, keepTrackOrder: true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Mix guardado en Biblioteca → Listas'),
+          action: SnackBarAction(
+            label: 'Ver lista',
+            onPressed: () {
+              navigate(0);
+              selectLibraryView(playlistsCategory);
+              selectGroup(name.trim());
+            },
+          ),
+        ),
+      );
+    } on FormatException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
   Future<void> createPlaylist() async {
     final name = await showDialog<String>(
       context: context,
@@ -2156,14 +2280,50 @@ class _MusicHomeState extends State<MusicHome>
           value: library.dark && library.amoled,
           onChanged: library.dark ? library.setAmoled : null,
         ),
+        SettingsChoice<int>(
+          icon: Icons.palette_outlined,
+          title: 'Color de la app',
+          value: musicAccentOptions.containsKey(library.accentColor)
+              ? library.accentColor
+              : 0,
+          options: musicAccentOptions,
+          onChanged: library.setAccentColor,
+        ),
+        SwitchListTile(
+          secondary: const SettingsIcon(Icons.color_lens_outlined),
+          title: const Text('Colores de la carátula'),
+          subtitle: const Text(
+            'Adapta el color de la app a la canción que suena.',
+          ),
+          value: library.artworkColors,
+          onChanged: library.setArtworkColors,
+        ),
         SwitchListTile(
           secondary: const SettingsIcon(Icons.motion_photos_on_outlined),
           title: const Text('Animaciones fluidas'),
           subtitle: const Text(
-            'Suaviza la navegación, los gestos en Biblioteca y la entrada a álbumes. Puede afectar la fluidez en algunos dispositivos.',
+            'Suaviza la navegación y los cambios de canción en el reproductor.',
           ),
           value: library.animateTabChanges,
           onChanged: library.setAnimateTabChanges,
+        ),
+      ],
+    ),
+    SettingsSection(
+      title: 'Collage del mix',
+      children: [
+        ListTile(
+          leading: const SettingsIcon(Icons.dashboard_customize_outlined),
+          title: const Text('Estilo del collage'),
+          subtitle: Text(MixCollageStyle.fromName(library.mixCollage).label),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => chooseMixCollage(context, library),
+        ),
+        SwitchListTile(
+          secondary: const SettingsIcon(Icons.shuffle_rounded),
+          title: const Text('Cambiar el estilo cada día'),
+          value: library.rotateMixCollage,
+          onChanged: library.setRotateMixCollage,
         ),
       ],
     ),
@@ -2224,7 +2384,18 @@ class _MusicHomeState extends State<MusicHome>
             redraw(() => unawaited(audio.setCrossfade(enabled: enabled)));
           },
         ),
-        if (audio.crossfadeSeconds > 0)
+        SwitchListTile(
+          secondary: const SettingsIcon(Icons.skip_next_rounded),
+          title: const Text('Fundido al cambiar manualmente'),
+          subtitle: const Text(
+            'Se aplica al saltar o elegir otra canción mientras suena música.',
+          ),
+          value: audio.manualCrossfade,
+          onChanged: (enabled) {
+            redraw(() => unawaited(audio.setManualCrossfade(enabled)));
+          },
+        ),
+        if (audio.crossfadeSeconds > 0 || audio.manualCrossfade)
           ListTile(
             title: Text('Duración: ${audio.crossfadeLength} s'),
             subtitle: Slider(
@@ -2236,7 +2407,10 @@ class _MusicHomeState extends State<MusicHome>
               onChanged: (value) {
                 redraw(
                   () => unawaited(
-                    audio.setCrossfade(enabled: true, seconds: value.round()),
+                    audio.setCrossfade(
+                      enabled: audio.crossfadeSeconds > 0,
+                      seconds: value.round(),
+                    ),
                   ),
                 );
               },
@@ -2574,13 +2748,14 @@ class _MusicHomeState extends State<MusicHome>
 }
 
 class _PlaylistDialog extends StatefulWidget {
-  const _PlaylistDialog();
+  const _PlaylistDialog({this.initialName});
+  final String? initialName;
   @override
   State<_PlaylistDialog> createState() => _PlaylistDialogState();
 }
 
 class _PlaylistDialogState extends State<_PlaylistDialog> {
-  final text = TextEditingController();
+  late final text = TextEditingController(text: widget.initialName);
   @override
   void dispose() {
     text.dispose();
@@ -2603,7 +2778,7 @@ class _PlaylistDialogState extends State<_PlaylistDialog> {
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context, text.text),
-        child: const Text('Crear'),
+        child: Text(widget.initialName == null ? 'Crear' : 'Guardar'),
       ),
     ],
   );
@@ -2732,34 +2907,40 @@ class _PlayerPanelState extends State<PlayerPanel> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Row(
-                            children: [
-                              Artwork(id: track?.id, library: library),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      track?.title ?? 'Elige una canción',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
+                          child: SongTransition(
+                            trackId: track?.id,
+                            enabled: library.animateTabChanges,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              children: [
+                                Artwork(id: track?.id, library: library),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        track?.title ?? 'Elige una canción',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
-                                    ),
-                                    Text(
-                                      track?.artist ?? 'Tu biblioteca local',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall,
-                                    ),
-                                  ],
+                                      Text(
+                                        track?.artist ?? 'Tu biblioteca local',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                         IconButton(

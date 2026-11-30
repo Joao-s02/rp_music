@@ -2,6 +2,7 @@ import 'player_equalizer.dart';
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:audio_service/audio_service.dart';
@@ -15,6 +16,7 @@ import 'volume_control.dart';
 import 'track_swipe.dart';
 import 'lyrics_view.dart';
 import 'playback_queue.dart';
+import 'song_transition.dart';
 import '../themes/theme_library.dart';
 
 class ExpandedPlayer extends StatefulWidget {
@@ -32,7 +34,7 @@ class ExpandedPlayer extends StatefulWidget {
 }
 
 class _ExpandedPlayerState extends State<ExpandedPlayer> {
-  final outputRoutes = Platform.isAndroid
+  final outputRoutes = defaultTargetPlatform == TargetPlatform.android
       ? const EventChannel('rp_music/audio_output/route')
             .receiveBroadcastStream()
       : null;
@@ -138,7 +140,13 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
     ),
   );
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) => StreamBuilder<dynamic>(
+    // Keep the route subscription above the layout that changes on rotation.
+    stream: outputRoutes,
+    builder: (context, snapshot) => _buildPlayer(snapshot.data),
+  );
+
+  Widget _buildPlayer(dynamic route) => ListenableBuilder(
     listenable: library,
     builder: (context, _) => StreamBuilder<MediaItem?>(
       stream: audio.mediaItem,
@@ -172,6 +180,27 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
             ],
           ),
         );
+        final data = route is Map ? route : const {};
+        final name = data['name'] as String? ?? '';
+        final icon = switch (data['icon']) {
+          'phone' => Icons.smartphone,
+          'headphones' => Icons.headphones,
+          'bluetooth' => Icons.bluetooth_audio,
+          'tv' => Icons.tv,
+          _ => Icons.speaker_outlined,
+        };
+        final output = outputRoutes != null
+            ? ActionChip(
+                tooltip: 'Cambiar salida de audio',
+                avatar: Icon(icon, size: 18),
+                label: Text(
+                  name.isEmpty ? 'Salida de audio' : name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onPressed: () => showAudioOutput(name),
+              )
+            : badge(local ? Icons.graphic_eq : Icons.cloud_outlined, source);
         return LayoutBuilder(
           builder: (context, box) {
             final height = box.hasBoundedHeight
@@ -180,47 +209,52 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
             final landscape = box.maxWidth >= 560 && height < 520;
             final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
             final dense = height < 440 || height < 560 && textScale > 1.3;
-            final metadata = Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: ScrollingTitle(
-                        textAlign: TextAlign.left,
-                        text: item?.title ?? 'Elige una canción',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontSize: dense ? 20 : 24,
-                          fontWeight: FontWeight.w800,
+            final metadata = SongTransition(
+              trackId: item?.id,
+              enabled: library.animateTabChanges,
+              alignment: Alignment.centerLeft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ScrollingTitle(
+                          textAlign: TextAlign.left,
+                          text: item?.title ?? 'Elige una canción',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontSize: dense ? 20 : 24,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'Favorito',
-                      onPressed: item == null || !local
-                          ? null
-                          : () => library.toggleFavorite(item.id),
-                      icon: ThemeFavoriteIcon(
-                        selected: library.favorites.contains(item?.id),
+                      IconButton(
+                        tooltip: 'Favorito',
+                        onPressed: item == null || !local
+                            ? null
+                            : () => library.toggleFavorite(item.id),
+                        icon: ThemeFavoriteIcon(
+                          selected: library.favorites.contains(item?.id),
+                        ),
+                        color: colors.primary,
                       ),
-                      color: colors.primary,
-                    ),
-                  ],
-                ),
-                if (!dense)
-                  Text(
-                    [item?.artist, item?.album]
-                        .whereType<String>()
-                        .where((t) => t.isNotEmpty)
-                        .join(' · '),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    ],
                   ),
-              ],
+                  if (!dense)
+                    Text(
+                      [item?.artist, item?.album]
+                          .whereType<String>()
+                          .where((t) => t.isNotEmpty)
+                          .join(' · '),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
             );
             final artwork = TrackSwipe(
               audio: audio,
@@ -230,10 +264,14 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(24),
                     clipBehavior: Clip.antiAlias,
-                    child: Artwork(
-                      id: item?.id,
-                      library: library,
-                      size: double.infinity,
+                    child: SongTransition(
+                      trackId: item?.id,
+                      enabled: library.animateTabChanges,
+                      child: Artwork(
+                        id: item?.id,
+                        library: library,
+                        size: double.infinity,
+                      ),
                     ),
                   ),
                 ),
@@ -244,40 +282,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                 badge(Icons.album_outlined, track?.format ?? 'Audio'),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: StreamBuilder<dynamic>(
-                      stream: outputRoutes,
-                      builder: (context, snapshot) {
-                        final route = snapshot.data;
-                        if (!Platform.isAndroid) {
-                          return badge(
-                            local ? Icons.graphic_eq : Icons.cloud_outlined,
-                            source,
-                          );
-                        }
-                        final data = route is Map ? route : const {};
-                        final name = data['name'] as String? ?? '';
-                        final icon = switch (data['icon']) {
-                          'phone' => Icons.smartphone,
-                          'headphones' => Icons.headphones,
-                          'bluetooth' => Icons.bluetooth_audio,
-                          'tv' => Icons.tv,
-                          _ => Icons.speaker_outlined,
-                        };
-                        return ActionChip(
-                          tooltip: 'Cambiar salida de audio',
-                          avatar: Icon(icon, size: 18),
-                          label: Text(
-                            name.isEmpty ? 'Salida de audio' : name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onPressed: () => showAudioOutput(name),
-                        );
-                      },
-                    ),
-                  ),
+                  child: Align(alignment: Alignment.centerRight, child: output),
                 ),
               ],
             );

@@ -1,5 +1,7 @@
 # Guía de uso
 
+En **Mix diario**, toca una portada para empezar por su canción o guarda el mix como lista en **Biblioteca → Listas**. En **Ajustes → Apariencia → Collage del mix** puedes previsualizar cuatro estilos y activar la rotación diaria.
+
 En **Ajustes → Perfil**, puedes elegir el nombre y la foto que aparecen en Estadísticas. En **Ajustes → Copia de estadísticas**, guarda tu historial en JSON en el destino que elijas o restaura una copia tras confirmar.
 
 En la cola, toca el candado para impedir el reordenamiento manual. Activa **∞** para repetir la cola completa. Si lo apagas, la reproducción se detiene en la última canción.
@@ -17,7 +19,7 @@ Abre la canción en el reproductor, pulsa **⋮ → Compartir canción** y elige
 En Android, descarga el APK universal o ARM64 si tu teléfono admite esa arquitectura. Instala sobre tu versión actual para conservar la biblioteca y los ajustes. En Windows, extrae el ZIP completo y abre `rp_music.exe`.
 
 - Abre **Reproductor → ⋮ → Ecualizador** para ajustar bandas, filtros y perfiles.
-- Abre **Cola → ⋮ → Mezclar cola** para barajar las canciones pendientes.
+- Abre **Cola → Mezclar cola** para barajar las canciones pendientes.
 - **Repetir todo** viene activado por defecto. Al terminar la última pista, empieza otra vuelta con el mismo orden o con una mezcla nueva si usas **Aleatorio**. Con la repetición desactivada, la cola vuelve al inicio y queda en pausa.
 
 Consulta [los cambios](CAMBIOS-0.5.1.md) y [las pruebas](PRUEBAS-0.5.1.md) de esta versión.

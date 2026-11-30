@@ -546,7 +546,13 @@ void main() {
       final audio = MusicHandler(player: FakePlayer());
       await tester.pumpWidget(MusicApp(library: library, audio: audio));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Listas'));
+      await tester.tap(find.text('Biblioteca').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Vista de biblioteca'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Listas').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Listas').last);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Ordenar'));
       await tester.pumpAndSettle();
@@ -578,7 +584,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Listas'));
+      await tester.tap(find.text('Biblioteca').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Vista de biblioteca'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Listas').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Listas').last);
       await tester.pumpAndSettle();
       expect(find.byType(GridView), findsOneWidget);
       final card = find.ancestor(
@@ -674,7 +686,11 @@ void main() {
     final audio = MusicHandler(player: FakePlayer());
     await tester.pumpWidget(MusicApp(library: library, audio: audio));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.queue_music).last);
+    await tester.tap(find.byTooltip('Vista de biblioteca'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Listas').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Listas').last);
     await tester.pumpAndSettle();
     await tester.longPress(find.text('Viaje'));
     await tester.pumpAndSettle();

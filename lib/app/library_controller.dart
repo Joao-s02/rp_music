@@ -61,6 +61,11 @@ class LibraryController extends ChangeNotifier {
       sortTracks(source, sort, ascending);
   bool dark = true;
   bool amoled = false;
+  int accentColor = 0;
+  String mixCollage = 'mosaic';
+  bool rotateMixCollage = false;
+  Map<String, dynamic>? dailyMix;
+  bool artworkColors = false;
   bool playlistGrid = false;
   bool animateTabChanges = true;
   int interfaceScalePercent = 100;
@@ -244,13 +249,20 @@ class LibraryController extends ChangeNotifier {
   bool automaticPlaylist(String name) =>
       playlistMeta[name]?['owner'] is String &&
       playlistMeta[name]?['rule'] is Map;
-  Future<void> createPlaylistWithTracks(String name, List<String> ids) async {
+  Future<void> createPlaylistWithTracks(
+    String name,
+    List<String> ids, {
+    bool keepTrackOrder = false,
+  }) async {
     final clean = name.trim();
     if (clean.isEmpty || clean.length > 80 || playlists.containsKey(clean)) {
       throw const FormatException('Elige un nombre nuevo para la lista.');
     }
     final available = tracks.map((track) => track.id).toSet();
     playlists[clean] = ids.where(available.contains).toSet().toList();
+    if (keepTrackOrder) {
+      (playlistMeta[clean] ??= {})['keepTrackOrder'] = true;
+    }
     await persist();
     notifyListeners();
   }
@@ -331,6 +343,13 @@ class LibraryController extends ChangeNotifier {
       ascending = nextAscending;
       dark = nextDark;
       amoled = json['amoled'] == true;
+      mixCollage = json['mixCollage'] as String? ?? 'mosaic';
+      rotateMixCollage = json['rotateMixCollage'] == true;
+      final storedMix = json['dailyMix'];
+      dailyMix = storedMix is Map<String, dynamic> ? storedMix : null;
+      final storedAccent = json['accentColor'];
+      accentColor = storedAccent is int ? storedAccent : 0;
+      artworkColors = json['artworkColors'] == true;
       playlistGrid = nextPlaylistGrid;
       animateTabChanges = nextAnimateTabChanges;
       interfaceScalePercent = nextInterfaceScale;
@@ -388,6 +407,11 @@ class LibraryController extends ChangeNotifier {
       'ascending': ascending,
       'dark': dark,
       'amoled': amoled,
+      'accentColor': accentColor,
+      'mixCollage': mixCollage,
+      'rotateMixCollage': rotateMixCollage,
+      'dailyMix': dailyMix,
+      'artworkColors': artworkColors,
       'playlistGrid': playlistGrid,
       'animateTabChanges': animateTabChanges,
       'interfaceScalePercent': interfaceScalePercent,
@@ -815,6 +839,35 @@ class LibraryController extends ChangeNotifier {
     interfaceScalePercent = value
         .clamp(minInterfaceScalePercent, maxInterfaceScalePercent)
         .toInt();
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setMixCollage(String value) async {
+    mixCollage = value;
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setRotateMixCollage(bool value) async {
+    rotateMixCollage = value;
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> saveDailyMix(Map<String, dynamic> snapshot) {
+    dailyMix = snapshot;
+    return persist();
+  }
+
+  Future<void> setAccentColor(int value) async {
+    accentColor = value;
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setArtworkColors(bool value) async {
+    artworkColors = value;
     notifyListeners();
     await persist();
   }

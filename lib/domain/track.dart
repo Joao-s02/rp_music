@@ -6,6 +6,7 @@ class Track {
     this.artist = 'Artista desconocido',
     this.album = 'Sin álbum',
     this.albumArtist = '',
+    this.genre = '',
     this.trackNumber = 0,
     this.discNumber = 0,
     this.durationMs = 0,
@@ -21,7 +22,7 @@ class Track {
   final String title;
   final String folder;
   final String artist;
-  final String album, albumArtist;
+  final String album, albumArtist, genre;
   final int trackNumber, discNumber;
   String get albumKey =>
       '$album\n${albumArtist.isEmpty ? artist : albumArtist}';
@@ -72,6 +73,7 @@ class Track {
     artist: json['artist'] as String? ?? 'Artista desconocido',
     album: json['album'] as String? ?? 'Sin álbum',
     albumArtist: json['albumArtist'] as String? ?? '',
+    genre: json['genre'] as String? ?? '',
     trackNumber: (json['trackNumber'] as num?)?.toInt() ?? 0,
     discNumber: (json['discNumber'] as num?)?.toInt() ?? 0,
     durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
@@ -90,6 +92,7 @@ class Track {
     'artist': artist,
     'album': album,
     if (albumArtist.isNotEmpty) 'albumArtist': albumArtist,
+    if (genre.isNotEmpty) 'genre': genre,
     if (trackNumber > 0) 'trackNumber': trackNumber,
     if (discNumber > 0) 'discNumber': discNumber,
     'durationMs': durationMs,
