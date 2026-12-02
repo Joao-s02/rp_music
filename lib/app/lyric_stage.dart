@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../domain/lyrics.dart';
 
@@ -11,16 +12,17 @@ class LyricBackdrop extends StatelessWidget {
     required this.position,
     required this.child,
     this.cover,
+    this.animate = true,
   });
   final ImageProvider? cover;
   final Duration position;
   final Widget child;
+  final bool animate;
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final phase = MediaQuery.disableAnimationsOf(context)
-        ? 0.0
-        : position.inMilliseconds / 18000;
+    final reduceMotion = !animate || MediaQuery.disableAnimationsOf(context);
+    final phase = reduceMotion ? 0.0 : position.inMilliseconds / 18000;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: dark ? const Color(0xff090b16) : const Color(0xfff6f3fd),
@@ -29,7 +31,7 @@ class LyricBackdrop extends StatelessWidget {
         children: [
           Positioned.fill(
             child: AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context)
+              duration: reduceMotion
                   ? Duration.zero
                   : const Duration(milliseconds: 700),
               decoration: BoxDecoration(
@@ -46,7 +48,7 @@ class LyricBackdrop extends StatelessWidget {
           ),
           Positioned.fill(
             child: AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context)
+              duration: reduceMotion
                   ? Duration.zero
                   : const Duration(milliseconds: 700),
               decoration: BoxDecoration(
@@ -91,7 +93,7 @@ class LyricBackdrop extends StatelessWidget {
   }
 }
 
-class LyricPhrase extends StatelessWidget {
+class LyricPhrase extends StatefulWidget {
   const LyricPhrase({
     super.key,
     required this.line,
@@ -99,73 +101,169 @@ class LyricPhrase extends StatelessWidget {
     required this.active,
     this.blurInactive = false,
     this.size = 34,
+    this.animate = true,
+    this.readPlayingPosition,
   });
   final LyricLine line;
   final Duration position;
   final bool active;
   final bool blurInactive;
   final double size;
+  final bool animate;
+  final Duration? Function()? readPlayingPosition;
+
+  @override
+  State<LyricPhrase> createState() => _LyricPhraseState();
+}
+
+class _LyricPhraseState extends State<LyricPhrase>
+    with SingleTickerProviderStateMixin {
+  static const wordFade = Duration(milliseconds: 240);
+  Ticker? _ticker;
+  Duration? _framePosition;
+
+  bool get _animate =>
+      widget.animate && !MediaQuery.disableAnimationsOf(context);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateTicker();
+  }
+
+  @override
+  void didUpdateWidget(LyricPhrase oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.line != widget.line ||
+        oldWidget.position != widget.position ||
+        oldWidget.active != widget.active) {
+      _framePosition = null;
+    }
+    _updateTicker();
+  }
+
+  void _updateTicker() {
+    final words = widget.line.words;
+    if (!_animate ||
+        !widget.active ||
+        words.isEmpty ||
+        widget.readPlayingPosition == null ||
+        widget.position >= words.last.time + wordFade) {
+      _ticker?.stop();
+      return;
+    }
+    final ticker = _ticker ??= createTicker((_) {
+      final position = widget.readPlayingPosition?.call();
+      if (position == null) {
+        _ticker?.stop();
+        return;
+      }
+      if (position != (_framePosition ?? widget.position)) {
+        setState(() => _framePosition = position);
+      }
+      if (position >= widget.line.words.last.time + wordFade) _ticker?.stop();
+    });
+    if (!ticker.isActive) ticker.start();
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    super.dispose();
+  }
+
+  double _wordLight(int index, Duration position, bool animate) {
+    final words = widget.line.words;
+    final elapsed = position - words[index].time;
+    if (elapsed.isNegative) return 0;
+    if (!animate) return 1;
+    final next = words.elementAtOrNull(index + 1);
+    final available = next == null ? wordFade : next.time - words[index].time;
+    if (available <= Duration.zero) return 1;
+    final length = math.min(available.inMicroseconds, wordFade.inMicroseconds);
+    return Curves.easeOutCubic.transform(
+      (elapsed.inMicroseconds / length).clamp(0.0, 1.0),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final line = widget.line;
+    final animate = _animate;
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bright = dark ? Colors.white : colors.onSurface;
+    final dimmed = colors.onSurface.withValues(alpha: .38);
+    final futureWord = colors.onSurface.withValues(alpha: .30);
     final style = TextStyle(
       fontFamily: 'Plus Jakarta Sans',
-      fontSize: size,
+      fontSize: widget.size,
       height: 1.25,
       fontWeight: FontWeight.w800,
       letterSpacing: -.8,
-      color: active ? bright : colors.onSurface.withValues(alpha: .38),
-      shadows: active && dark
-          ? [
-              Shadow(
-                color: colors.primary.withValues(alpha: .2),
-                blurRadius: 28,
-              ),
-            ]
-          : null,
     );
     final alignment = line.rightAligned
         ? Alignment.centerRight
         : Alignment.centerLeft;
     final textAlign = line.rightAligned ? TextAlign.right : TextAlign.left;
-    return AnimatedScale(
-      scale: active ? 1 : .96,
-      alignment: alignment,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 420),
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: widget.active ? 1.0 : 0.0),
+      duration: animate ? const Duration(milliseconds: 380) : Duration.zero,
       curve: Curves.easeOutCubic,
-      child: ImageFiltered(
-        enabled: !active && blurInactive,
-        imageFilter: ui.ImageFilter.blur(sigmaX: 1.2, sigmaY: 1.2),
-        child: line.words.isEmpty || !active
-            ? Text(
-                line.text.isEmpty ? '♪' : line.text,
-                style: style,
-                textAlign: textAlign,
-              )
-            : Text.rich(
-                TextSpan(
-                  children: [
-                    if (line.leadingText.isNotEmpty)
-                      TextSpan(text: line.leadingText, style: style),
-                    ...line.words.map(
-                      (word) => TextSpan(
-                        text: word.text,
-                        style: style.copyWith(
-                          color: position >= word.time
-                              ? bright
-                              : colors.onSurface.withValues(alpha: .3),
-                        ),
-                      ),
+      builder: (context, emphasis, _) {
+        final position = _framePosition ?? widget.position;
+        final phraseStyle = style.copyWith(
+          color: Color.lerp(dimmed, bright, emphasis),
+          shadows: dark && emphasis > 0
+              ? [
+                  Shadow(
+                    color: colors.primary.withValues(alpha: .2 * emphasis),
+                    blurRadius: 28,
+                  ),
+                ]
+              : null,
+        );
+        final blur = widget.blurInactive ? 1.2 * (1 - emphasis) : 0.0;
+        return Transform.scale(
+          scale: .96 + .04 * emphasis,
+          alignment: alignment,
+          child: ImageFiltered(
+            enabled: blur > 0,
+            imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+            child: line.words.isEmpty
+                ? Text(
+                    line.text.isEmpty ? '♪' : line.text,
+                    style: phraseStyle,
+                    textAlign: textAlign,
+                  )
+                : Text.rich(
+                    TextSpan(
+                      style: phraseStyle,
+                      children: [
+                        if (line.leadingText.isNotEmpty)
+                          TextSpan(text: line.leadingText),
+                        for (final (index, word) in line.words.indexed)
+                          TextSpan(
+                            text: word.text,
+                            style: TextStyle(
+                              color: Color.lerp(
+                                dimmed,
+                                Color.lerp(
+                                  futureWord,
+                                  bright,
+                                  _wordLight(index, position, animate),
+                                ),
+                                emphasis,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  ],
-                ),
-                textAlign: textAlign,
-              ),
-      ),
+                    textAlign: textAlign,
+                  ),
+          ),
+        );
+      },
     );
   }
 }

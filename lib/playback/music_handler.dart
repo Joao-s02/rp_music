@@ -1252,6 +1252,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     bool recordHistory = true,
     bool preserveQueue = false,
     bool continueOnError = false,
+    bool? shuffleSelection,
   }) {
     if (_shuttingDown) return Future.value();
     if (selected < 0 || selected >= source.length) return Future.value();
@@ -1265,13 +1266,17 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
         source[selected].id != mediaItem.value?.id;
     _cancelCrossfade();
     _failedCrossfadeEntry = null;
+    final resetsOrder =
+        shuffleSelection == true || (shuffleSelection == false && shuffle);
     final sameQueue =
         preserveQueue ||
-        (source.length == tracks.length &&
+        (!resetsOrder &&
+            source.length == tracks.length &&
             Iterable<int>.generate(source.length)
                 .every((i) => source[i].id == tracks[i].id));
     if (sameQueue && !preserveQueue) tracks = List.unmodifiable(source);
     if (!sameQueue) {
+      _shuffle = shuffleSelection ?? _shuffle;
       _shuffledSelection = null;
       _queueGeneration++;
       _previousTracks.clear();

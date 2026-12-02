@@ -117,100 +117,154 @@ class _DailyMixViewState extends State<DailyMixView>
               MixCollageStyle.values.length]
         : selectedStyle;
     final theme = Theme.of(context);
-    void play(int index) {
-      widget.audio.shuffle = false;
-      unawaited(widget.audio.select(tracks, index));
+    final colors = theme.colorScheme;
+    final audio = widget.audio;
+    void play(int index, {bool shuffle = false}) {
+      unawaited(audio.select(tracks, index, shuffleSelection: shuffle));
     }
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 660),
-        child: ListView(
-          key: PageStorageKey(day),
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-          children: [
-            Text(
-              mix.title == 'Redescubre tu biblioteca'
-                  ? mix.title
-                  : 'Hoy tu mix es ${mix.title}',
-              style: theme.textTheme.headlineMedium,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${tracks.length} canciones',
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 16),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: MixCollage(
-                  style: style,
-                  count: math.min(5, tracks.length),
-                  tile: (context, index) {
-                    final track = tracks[index];
-                    return Tooltip(
-                      message: 'Reproducir ${track.title}',
-                      child: Material(
-                        color: theme.colorScheme.surfaceContainerHigh,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Artwork(
-                              id: track.id,
-                              library: library,
-                              size: double.infinity,
-                            ),
-                            Material(
-                              type: MaterialType.transparency,
-                              child: InkWell(onTap: () => play(index)),
-                            ),
-                          ],
+    return StreamBuilder(
+      stream: audio.mediaItem.map((item) => item?.id).distinct(),
+      initialData: audio.mediaItem.value?.id,
+      builder: (context, item) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 660),
+          child: ListView(
+            key: PageStorageKey(day),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            children: [
+              Text(
+                mix.title == 'Redescubre tu biblioteca'
+                    ? mix.title
+                    : 'Hoy tu mix es ${mix.title}',
+                style: theme.textTheme.headlineMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${tracks.length} canciones',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: MixCollage(
+                    style: style,
+                    count: math.min(5, tracks.length),
+                    tile: (context, index) {
+                      final track = tracks[index];
+                      final selected = item.data == track.id;
+                      return Tooltip(
+                        message: 'Reproducir ${track.title}',
+                        child: Material(
+                          color: theme.colorScheme.surfaceContainerHigh,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Artwork(
+                                id: track.id,
+                                library: library,
+                                size: double.infinity,
+                              ),
+                              if (selected)
+                                ColoredBox(
+                                  color: colors.scrim.withValues(alpha: .38),
+                                  child: Center(
+                                    child: CircleAvatar(
+                                      radius: 14,
+                                      backgroundColor: colors.primaryContainer,
+                                      foregroundColor:
+                                          colors.onPrimaryContainer,
+                                      child: const Icon(
+                                        Icons.graphic_eq_rounded,
+                                        size: 18,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              Material(
+                                type: MaterialType.transparency,
+                                child: InkWell(onTap: () => play(index)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  IconButton.filled(
+                    tooltip: 'Reproducir mix',
+                    onPressed: () => play(0),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                  ),
+                  IconButton.filledTonal(
+                    tooltip: 'Reproducir mix en aleatorio',
+                    onPressed: tracks.length < 2
+                        ? null
+                        : () => play(
+                            math.Random().nextInt(tracks.length),
+                            shuffle: true,
+                          ),
+                    icon: const Icon(Icons.shuffle_rounded),
+                  ),
+                  IconButton.outlined(
+                    tooltip: 'Guardar como lista',
+                    onPressed: () => widget.saveAsPlaylist(
+                      '${mix.title} · ${now.day} ${_months[now.month - 1]}',
+                      tracks.map((track) => track.id).toList(),
+                    ),
+                    icon: const Icon(Icons.playlist_add_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              for (final (index, track) in tracks.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      selected: item.data == track.id,
+                      selectedTileColor: colors.primaryContainer,
+                      selectedColor: colors.onPrimaryContainer,
+                      leading: Artwork(id: track.id, library: library),
+                      title: Text(
+                        track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: item.data == track.id
+                              ? FontWeight.w700
+                              : null,
                         ),
                       ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: () => play(0),
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text('Reproducir mix'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => widget.saveAsPlaylist(
-                    '${mix.title} · ${now.day} ${_months[now.month - 1]}',
-                    tracks.map((track) => track.id).toList(),
+                      subtitle: Text(
+                        track.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: item.data == track.id
+                          ? const Tooltip(
+                              message: 'Pista actual',
+                              child: Icon(Icons.graphic_eq_rounded),
+                            )
+                          : null,
+                      onTap: () => play(index),
+                    ),
                   ),
-                  icon: const Icon(Icons.playlist_add_rounded),
-                  label: const Text('Guardar como lista'),
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            for (final (index, track) in tracks.indexed)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Artwork(id: track.id, library: library),
-                title: Text(
-                  track.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  track.artist,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: () => play(index),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_version.dart';
+import 'app_icon.dart';
 import 'settings_section.dart';
 
 enum _ProjectLink {
@@ -21,7 +22,6 @@ class AboutView extends StatelessWidget {
   const AboutView({super.key});
 
   static const _system = MethodChannel('rp_music/system');
-  static const _logo = 'assets/branding/rp-music-variant-a.png';
 
   Future<void> _open(BuildContext context, _ProjectLink link) async {
     try {
@@ -58,7 +58,12 @@ class AboutView extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(22),
-                child: Image.asset(_logo, width: 80, height: 80),
+                child: Image.asset(
+                  AppIconScope.of(context).asset,
+                  width: 80,
+                  height: 80,
+                  cacheWidth: 240,
+                ),
               ),
               const SizedBox(height: 12),
               Text('RP Music', style: theme.textTheme.headlineSmall),

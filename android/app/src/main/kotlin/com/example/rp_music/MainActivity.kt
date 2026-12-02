@@ -29,6 +29,7 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         registerAudioOutput(this, engine.dartExecutor.binaryMessenger)
+        registerLauncherIcon(this, engine.dartExecutor.binaryMessenger)
         val mediaTools = MediaToolsBridge(this, worker)
         MethodChannel(engine.dartExecutor.binaryMessenger, "rp_music/media_tools").setMethodCallHandler(mediaTools::handle)
         val updates = AppUpdates(this, worker)

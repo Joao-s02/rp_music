@@ -412,6 +412,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                               audio: audio,
                               controller: library.lyrics,
                               loadCover: library.thumbnailFor,
+                              animate: library.animateTabChanges,
                             ),
                           ),
                         ),

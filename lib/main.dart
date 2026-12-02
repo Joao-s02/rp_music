@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app/library_controller.dart';
+import 'app/app_icon.dart';
 import 'app/music_app.dart';
 import 'data/local_store.dart';
 import 'data/music_files.dart';
@@ -26,6 +27,9 @@ Future<void> main() async {
     final controller = LibraryController(
       LocalStore(Directory('${directory.path}/v2')),
       MusicFiles(),
+      applyNativeAppIcon: Platform.isAndroid || Platform.isWindows
+          ? setNativeAppIcon
+          : null,
     );
     final stats = ListeningStats(
       LocalStore(
@@ -77,6 +81,7 @@ Future<void> main() async {
       LocalStore(Directory('${directory.path}/v2'), baseName: 'updates'),
     );
     await controller.initialize();
+    await controller.syncAppIcon();
     runApp(
       MusicApp(
         library: controller,

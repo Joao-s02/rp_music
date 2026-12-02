@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 
 import '../data/local_store.dart';
 import '../app/app_version.dart';
+import '../app/app_icon.dart';
 import '../updates/update_controller.dart' show ReleaseVersion;
 
 const themeCatalogUrl = String.fromEnvironment(
@@ -285,9 +286,11 @@ class ThemeBrand extends StatelessWidget {
         .extension<MusicAppearance>()
         ?.image('decoration');
     final fallback = Image.asset(
-      'assets/branding/rp-music-variant-a.png',
+      AppIconScope.of(context).asset,
       width: size,
       height: size,
+      cacheWidth: 128,
+      excludeFromSemantics: true,
     );
     return provider == null
         ? fallback

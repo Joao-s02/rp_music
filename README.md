@@ -4,6 +4,10 @@ Reproductor local para Android y Windows. Abre tu biblioteca y escucha música s
 
 [Descargas para Android universal, ARM64 y Windows](https://github.com/Joao-s02/rp_music/releases/latest) · [Documentación](docs/README.md)
 
+## RP Music 0.6.0 Beta en desarrollo
+
+Ajustes → Apariencia incluye los iconos Original, Navidad y Monocromo. El modo Automático usa Navidad durante diciembre de 2026. Mix diario marca la pista actual en el collage y en la lista, y ofrece reproducción aleatoria. Biblioteca redondea las filas, marca la pista actual y simplifica los menús de Listas y Carpetas. Letras ilumina progresivamente las palabras sincronizadas y suaviza el cambio de frase.
+
 ## RP Music 0.5.9 Beta
 
 Mix diario genera una selección local con un collage interactivo y permite guardarla en Biblioteca → Listas. También incluye nuevos tonos, colores por carátula, fundidos manuales y controles directos de cola.

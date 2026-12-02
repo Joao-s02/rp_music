@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rp_music/app/app_icon.dart';
 import 'package:rp_music/app/daily_mix_view.dart';
 import 'package:rp_music/app/library_controller.dart';
 import 'package:rp_music/app/music_app.dart';
@@ -22,6 +23,16 @@ final tracks = [
 ];
 
 void main() {
+  test('el icono automático cambia al terminar diciembre de 2026', () {
+    expect(
+      AppIcon.automatic.resolve(DateTime(2026, 12, 31)),
+      AppIcon.christmas,
+    );
+    expect(AppIcon.automatic.resolve(DateTime(2027, 1, 1)), AppIcon.original);
+    expect(AppIcon.christmas.resolve(DateTime(2027, 1, 1)), AppIcon.christmas);
+    expect(AppIcon.fromName(null), AppIcon.automatic);
+  });
+
   test(
     'el mix es estable por día y al día siguiente alterna género y ánimo',
     () {
@@ -55,7 +66,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(audio.index, 1);
     expect(audio.tracks.map((track) => track.id), mix.ids);
-    final save = find.text('Guardar como lista');
+    expect(find.byTooltip('Pista actual'), findsOneWidget);
+    await tester.tap(find.byTooltip('Reproducir mix en aleatorio'));
+    await tester.pumpAndSettle();
+    expect(audio.shuffle, isTrue);
+    expect(audio.index, 0);
+    expect(audio.tracks.map((track) => track.id), unorderedEquals(mix.ids));
+    final save = find.byTooltip('Guardar como lista');
     await tester.scrollUntilVisible(
       save,
       150,

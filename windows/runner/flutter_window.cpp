@@ -37,6 +37,32 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  icon_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "rp_music/app_icon",
+      &flutter::StandardMethodCodec::GetInstance());
+  icon_channel_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() != "setAppIcon") {
+      result->NotImplemented();
+      return;
+    }
+    const auto* id = std::get_if<std::string>(call.arguments());
+    int resource;
+    if (id && *id == "original") {
+      resource = IDI_APP_ICON;
+    } else if (id && *id == "christmas") {
+      resource = IDI_APP_ICON_CHRISTMAS;
+    } else if (id && *id == "monochrome") {
+      resource = IDI_APP_ICON_MONOCHROME;
+    } else {
+      result->Error("invalid_icon", "Icono de aplicación desconocido.");
+      return;
+    }
+    if (SetAppIcon(resource)) {
+      result->Success();
+    } else {
+      result->Error("window_icon", "No se pudo cargar el icono.");
+    }
+  });
   desktop_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       flutter_controller_->engine()->messenger(), "rp_music/desktop",
       &flutter::StandardMethodCodec::GetInstance());
@@ -77,6 +103,11 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   RemoveTrayIcon();
+  if (large_icon_) DestroyIcon(large_icon_);
+  if (small_icon_) DestroyIcon(small_icon_);
+  large_icon_ = nullptr;
+  small_icon_ = nullptr;
+  icon_channel_.reset();
   desktop_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -140,14 +171,42 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
 }
 
+bool FlutterWindow::SetAppIcon(int resource) {
+  const auto module = GetModuleHandle(nullptr);
+  const auto name = MAKEINTRESOURCE(resource);
+  const auto large_icon = reinterpret_cast<HICON>(LoadImage(
+      module, name, IMAGE_ICON, GetSystemMetrics(SM_CXICON),
+      GetSystemMetrics(SM_CYICON), 0));
+  const auto small_icon = reinterpret_cast<HICON>(LoadImage(
+      module, name, IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
+      GetSystemMetrics(SM_CYSMICON), 0));
+  if (!large_icon || !small_icon) {
+    if (large_icon) DestroyIcon(large_icon);
+    if (small_icon) DestroyIcon(small_icon);
+    return false;
+  }
+  SendMessage(GetHandle(), WM_SETICON, ICON_BIG,
+              reinterpret_cast<LPARAM>(large_icon));
+  SendMessage(GetHandle(), WM_SETICON, ICON_SMALL,
+              reinterpret_cast<LPARAM>(small_icon));
+  if (large_icon_) DestroyIcon(large_icon_);
+  if (small_icon_) DestroyIcon(small_icon_);
+  large_icon_ = large_icon;
+  small_icon_ = small_icon;
+  if (tray_visible_) AddTrayIcon();
+  return true;
+}
+
 bool FlutterWindow::AddTrayIcon() {
   tray_window_ = GetHandle();
   NOTIFYICONDATA data{}; data.cbSize = sizeof(data); data.hWnd = tray_window_; data.uID = 1;
   data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP; data.uCallbackMessage = kTrayMessage;
-  data.hIcon = LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(IDI_APP_ICON));
+  data.hIcon = small_icon_ ? small_icon_
+                           : LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(IDI_APP_ICON));
   wcscpy_s(data.szTip, L"RP Music");
-  tray_visible_ = Shell_NotifyIcon(tray_visible_ ? NIM_MODIFY : NIM_ADD, &data) != FALSE;
-  return tray_visible_;
+  const bool updated = Shell_NotifyIcon(tray_visible_ ? NIM_MODIFY : NIM_ADD, &data) != FALSE;
+  if (updated) tray_visible_ = true;
+  return updated;
 }
 
 void FlutterWindow::RemoveTrayIcon() {

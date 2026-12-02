@@ -31,6 +31,10 @@ class FlutterWindow : public Win32Window {
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> desktop_channel_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> icon_channel_;
+  HICON large_icon_ = nullptr;
+  HICON small_icon_ = nullptr;
+  bool SetAppIcon(int resource);
   bool desktop_ready_ = false;
   bool allow_close_ = false;
   bool tray_visible_ = false;

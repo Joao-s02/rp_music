@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../platform/android_notifications.dart';
 import 'library_controller.dart';
+import 'app_icon.dart';
 
 class WelcomeView extends StatefulWidget {
   const WelcomeView({super.key, required this.library, this.notifications});
@@ -125,7 +126,7 @@ class _WelcomeViewState extends State<WelcomeView> {
                                     ? ClipRRect(
                                         borderRadius: BorderRadius.circular(25),
                                         child: Image.asset(
-                                          'assets/branding/rp-music-variant-a.png',
+                                          AppIconScope.of(context).asset,
                                           width: 94,
                                           height: 94,
                                           cacheWidth: 282,

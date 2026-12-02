@@ -5,7 +5,9 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rp_music/app/lyric_stage.dart';
 import 'package:rp_music/app/lyrics_view.dart';
+import 'package:rp_music/domain/lyrics.dart';
 import 'package:rp_music/domain/track.dart';
 import 'package:rp_music/playback/music_handler.dart';
 
@@ -24,6 +26,39 @@ class PositionPlayer extends FakePlayer {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets(
+    'la palabra gana luz por fotograma y admite movimiento reducido',
+    (tester) async {
+      final line = Lyrics.parse('[00:01]<00:01>Hola <00:02>mundo').lines.single;
+      const cue = Duration(seconds: 1);
+      var position = cue;
+      Widget view({required bool animate}) => MaterialApp(
+        theme: ThemeData.dark(),
+        home: LyricPhrase(
+          line: line,
+          position: cue,
+          active: true,
+          animate: animate,
+          readPlayingPosition: () => position,
+        ),
+      );
+      double opacity() {
+        final text = tester.widget<Text>(find.text('Hola mundo'));
+        return (text.textSpan! as TextSpan).children!.first.style!.color!.a;
+      }
+
+      await tester.pumpWidget(view(animate: true));
+      final start = opacity();
+      position = cue + const Duration(milliseconds: 80);
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(opacity(), greaterThan(start));
+      expect(opacity(), lessThan(1));
+      await tester.pumpWidget(view(animate: false));
+      expect(opacity(), 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('letra guardada sigue posición, retroceso y cambio de canción', (
     tester,
   ) async {

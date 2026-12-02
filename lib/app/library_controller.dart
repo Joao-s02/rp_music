@@ -16,14 +16,16 @@ import '../domain/track.dart';
 import '../domain/track_sort.dart';
 import '../themes/theme_library.dart';
 import '../lyrics/lyrics_controller.dart';
+import 'app_icon.dart';
 
 const minInterfaceScalePercent = 85;
 const maxInterfaceScalePercent = 120;
 
 class LibraryController extends ChangeNotifier {
-  LibraryController(this.store, this.files);
+  LibraryController(this.store, this.files, {this.applyNativeAppIcon});
   final LocalStore store;
   final MusicFiles files;
+  final Future<void> Function(AppIcon)? applyNativeAppIcon;
   late final profileStore = LocalStore(store.directory, baseName: 'profile');
   String profileName = '';
   Uint8List? profilePhoto;
@@ -62,6 +64,9 @@ class LibraryController extends ChangeNotifier {
   bool dark = true;
   bool amoled = false;
   int accentColor = 0;
+  AppIcon appIconPreference = AppIcon.automatic;
+  AppIcon? _appliedAppIcon;
+  bool _changingAppIcon = false;
   String mixCollage = 'mosaic';
   bool rotateMixCollage = false;
   Map<String, dynamic>? dailyMix;
@@ -349,6 +354,7 @@ class LibraryController extends ChangeNotifier {
       dailyMix = storedMix is Map<String, dynamic> ? storedMix : null;
       final storedAccent = json['accentColor'];
       accentColor = storedAccent is int ? storedAccent : 0;
+      appIconPreference = AppIcon.fromName(json['appIcon']);
       artworkColors = json['artworkColors'] == true;
       playlistGrid = nextPlaylistGrid;
       animateTabChanges = nextAnimateTabChanges;
@@ -408,6 +414,7 @@ class LibraryController extends ChangeNotifier {
       'dark': dark,
       'amoled': amoled,
       'accentColor': accentColor,
+      'appIcon': appIconPreference.name,
       'mixCollage': mixCollage,
       'rotateMixCollage': rotateMixCollage,
       'dailyMix': dailyMix,
@@ -827,6 +834,35 @@ class LibraryController extends ChangeNotifier {
     playlistGrid = value;
     notifyListeners();
     await persist();
+  }
+
+  Future<void> syncAppIcon() async {
+    try {
+      await _updateAppIcon(appIconPreference);
+    } on Exception {
+      // A launcher failure must not block startup or playback.
+    }
+  }
+
+  Future<void> setAppIcon(AppIcon value) => _updateAppIcon(value, save: true);
+
+  Future<void> _updateAppIcon(AppIcon value, {bool save = false}) async {
+    if (_changingAppIcon) return;
+    _changingAppIcon = true;
+    try {
+      final icon = value.resolve(DateTime.now());
+      if (icon != _appliedAppIcon) {
+        await applyNativeAppIcon?.call(icon);
+        _appliedAppIcon = icon;
+      }
+      if (save) {
+        appIconPreference = value;
+        notifyListeners();
+        await persist();
+      }
+    } finally {
+      _changingAppIcon = false;
+    }
   }
 
   Future<void> setAnimateTabChanges(bool value) async {

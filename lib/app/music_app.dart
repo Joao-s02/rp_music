@@ -28,6 +28,7 @@ import 'playlist_cover.dart';
 import '../platform/home_widget.dart';
 import '../playback/music_handler.dart';
 import 'library_controller.dart';
+import 'app_icon.dart';
 import 'music_theme.dart';
 import '../themes/theme_library.dart';
 import 'empty_library.dart';
@@ -59,10 +60,31 @@ class MusicApp extends StatefulWidget {
   State<MusicApp> createState() => _MusicAppState();
 }
 
-class _MusicAppState extends State<MusicApp> {
+class _MusicAppState extends State<MusicApp> with WidgetsBindingObserver {
   LibraryController? _accentLibrary;
   String? _accentTrack;
   Future<Color?>? _coverAccent;
+  AppIcon _automaticIcon = AppIcon.automatic.resolve(DateTime.now());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final icon = AppIcon.automatic.resolve(DateTime.now());
+    if (icon != _automaticIcon) setState(() => _automaticIcon = icon);
+    unawaited(widget.library.syncAppIcon());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   Future<Color?>? _accentFor(String? id) {
     if (_accentTrack != id || _accentLibrary != widget.library) {
@@ -127,9 +149,14 @@ class _MusicAppState extends State<MusicApp> {
                       ? kThemeAnimationDuration
                       : Duration.zero,
                   themeMode: library.dark ? ThemeMode.dark : ThemeMode.light,
-                  builder: (context, child) => InterfaceScale(
-                    scale: library.interfaceScalePercent / 100,
-                    child: ThemeBackdrop(child: child!),
+                  builder: (context, child) => AppIconScope(
+                    icon: library.appIconPreference == AppIcon.automatic
+                        ? _automaticIcon
+                        : library.appIconPreference,
+                    child: InterfaceScale(
+                      scale: library.interfaceScalePercent / 100,
+                      child: ThemeBackdrop(child: child!),
+                    ),
                   ),
                   home: library.needsWelcome
                       ? WelcomeView(
@@ -690,7 +717,7 @@ class _MusicHomeState extends State<MusicHome>
             ClipRRect(
               borderRadius: BorderRadius.circular(20),
               child: Image.asset(
-                'assets/branding/rp-music-variant-a.png',
+                AppIconScope.of(context).asset,
                 width: 96,
                 height: 96,
               ),
@@ -913,7 +940,10 @@ class _MusicHomeState extends State<MusicHome>
         hasRoot &&
         !showingPlaylists &&
         (view == 0 || view == 4 || (view != 1 && group != null));
-    final filter = await showModalBottomSheet<bool>(
+    final collection = group != null && (view == 2 || view == 3)
+        ? tracksInOpenGroup(library.tracks.where(matchesSearch))
+        : const <Track>[];
+    final action = await showModalBottomSheet<VoidCallback>(
       context: context,
       showDragHandle: true,
       builder: (sheet) => SafeArea(
@@ -922,19 +952,37 @@ class _MusicHomeState extends State<MusicHome>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ListTile(
-                leading: const ThemeIcon('filter', Icons.filter_list),
-                title: const Text('Filtrado'),
-                trailing: const Icon(Icons.chevron_right),
-                enabled: canFilter,
-                onTap: canFilter ? () => Navigator.pop(sheet, true) : null,
-              ),
+              if (canFilter)
+                ListTile(
+                  leading: const ThemeIcon('filter', Icons.filter_list),
+                  title: const Text('Filtrado'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pop(sheet, openTrackOrdering),
+                ),
+              if (collection.isNotEmpty) ...[
+                ListTile(
+                  leading: const Icon(Icons.playlist_play_rounded),
+                  title: const Text('Reproducir a continuación'),
+                  onTap: () => Navigator.pop(sheet, () {
+                    enqueueTracks(library.ordered(collection), next: true);
+                  }),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.playlist_add_rounded),
+                  title: const Text('Añadir al final de la cola'),
+                  onTap: () => Navigator.pop(sheet, () {
+                    enqueueTracks(library.ordered(collection), next: false);
+                  }),
+                ),
+              ],
               ListTile(
                 leading: const Icon(Icons.refresh_rounded),
                 title: const Text('Actualizar'),
                 enabled: hasRoot && !library.scanning,
                 onTap: hasRoot && !library.scanning
-                    ? () => Navigator.pop(sheet, false)
+                    ? () => Navigator.pop(sheet, () {
+                        library.refresh();
+                      })
                     : null,
               ),
             ],
@@ -942,21 +990,17 @@ class _MusicHomeState extends State<MusicHome>
         ),
       ),
     );
-    if (!mounted || filter == null) return;
-    if (!filter) {
-      await library.refresh();
-      return;
-    }
-
-    await showOrderingSheet(
-      title: 'Ordenar canciones',
-      options: trackSortOptions,
-      selected: library.sort,
-      onSelected: library.setSort,
-      ascending: library.ascending,
-      toggleDirection: library.toggleSortDirection,
-    );
+    if (mounted) action?.call();
   }
+
+  Future<void> openTrackOrdering() => showOrderingSheet(
+    title: 'Ordenar canciones',
+    options: trackSortOptions,
+    selected: library.sort,
+    onSelected: library.setSort,
+    ascending: library.ascending,
+    toggleDirection: library.toggleSortDirection,
+  );
 
   Future<void> showOrderingSheet<T>({
     required String title,
@@ -1452,39 +1496,25 @@ class _MusicHomeState extends State<MusicHome>
     2 => t.artist,
     _ => t.folder,
   };
+  List<Track> tracksInOpenGroup(Iterable<Track> tracks) => tracks
+      .where(
+        (track) => view == 2
+            ? track.artists.any(
+                (name) => Track.artistKey(name) == Track.artistKey(group!),
+              )
+            : groupKey(track) == group,
+      )
+      .toList();
+
   Widget groupedTracks(List<Track> tracks) {
     if (group != null) {
-      final grouped = tracks
-          .where(
-            (track) => view == 2
-                ? track.artists.any(
-                    (name) => Track.artistKey(name) == Track.artistKey(group!),
-                  )
-                : groupKey(track) == group,
-          )
-          .toList();
+      final grouped = tracksInOpenGroup(tracks);
       return Column(
         children: [
           ListTile(
             leading: const ThemeIcon('back', Icons.arrow_back),
             title: Text(group!.split('\n').first),
             onTap: () => selectGroup(null),
-            trailing: PopupMenuButton<bool>(
-              tooltip: 'Opciones de cola de la colección',
-              enabled: grouped.isNotEmpty,
-              onSelected: (next) =>
-                  enqueueTracks(library.ordered(grouped), next: next),
-              itemBuilder: (_) => const [
-                PopupMenuItem(
-                  value: true,
-                  child: Text('Reproducir a continuación'),
-                ),
-                PopupMenuItem(
-                  value: false,
-                  child: Text('Añadir al final de la cola'),
-                ),
-              ],
-            ),
           ),
           Expanded(child: trackList(grouped)),
         ],
@@ -1533,6 +1563,7 @@ class _MusicHomeState extends State<MusicHome>
               return PulseSurface(
                 index: index,
                 child: Card(
+                  shape: libraryTileShape,
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => setState(() {
@@ -1558,6 +1589,7 @@ class _MusicHomeState extends State<MusicHome>
                                   id: items.first.id,
                                   library: library,
                                   size: double.infinity,
+                                  cornerRadius: 16,
                                 ),
                                 Positioned(
                                   right: 6,
@@ -1604,39 +1636,45 @@ class _MusicHomeState extends State<MusicHome>
     }
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       itemCount: keys.length,
       itemBuilder: (context, index) {
         final key = keys[index];
         final items = groups[key]!;
-        return ListTile(
-          leading: view == 2 && library.artistPhotosEnabled
-              ? ArtistPhoto(
-                  artist: key,
-                  portraits: library.portraits,
-                  trackTitle: items.isEmpty ? null : items.first.title,
-                )
-              : ThemeIcon(
-                  view == 2
-                      ? 'artist'
-                      : view == 1
-                      ? 'album'
-                      : 'folder',
-                  view == 2
-                      ? Icons.person_outline
-                      : view == 1
-                      ? Icons.album_outlined
-                      : Icons.folder_outlined,
-                ),
-          title: Text(
-            key.split('\n').first == '.'
-                ? 'Carpeta raíz'
-                : key.split('\n').first,
+        return Card(
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          shape: libraryTileShape,
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            leading: view == 2 && library.artistPhotosEnabled
+                ? ArtistPhoto(
+                    artist: key,
+                    portraits: library.portraits,
+                    trackTitle: items.isEmpty ? null : items.first.title,
+                  )
+                : ThemeIcon(
+                    view == 2
+                        ? 'artist'
+                        : view == 1
+                        ? 'album'
+                        : 'folder',
+                    view == 2
+                        ? Icons.person_outline
+                        : view == 1
+                        ? Icons.album_outlined
+                        : Icons.folder_outlined,
+                  ),
+            title: Text(
+              key.split('\n').first == '.'
+                  ? 'Carpeta raíz'
+                  : key.split('\n').first,
+            ),
+            subtitle: Text(
+              '${items.length} canciones${view == 1 ? ' · ${items.first.artist}' : ''}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => selectGroup(key),
           ),
-          subtitle: Text(
-            '${items.length} canciones${view == 1 ? ' · ${items.first.artist}' : ''}',
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => selectGroup(key),
         );
       },
     );
@@ -1645,6 +1683,10 @@ class _MusicHomeState extends State<MusicHome>
   Widget refreshableLibraryEmpty(Widget child) => CustomScrollView(
     physics: const AlwaysScrollableScrollPhysics(),
     slivers: [SliverFillRemaining(hasScrollBody: false, child: child)],
+  );
+
+  static const libraryTileShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(20)),
   );
 
   Widget trackList(
@@ -1689,46 +1731,63 @@ class _MusicHomeState extends State<MusicHome>
         final tile = StreamBuilder(
           stream: audio.mediaItem,
           initialData: audio.mediaItem.value,
-          builder: (context, current) => ListTile(
-            selected: current.data?.id == track.id,
-            selectedTileColor: Theme.of(context).colorScheme.primary
-                .withValues(alpha: 0.06),
-            leading: Artwork(
-              id: track.id,
-              library: library,
-              modifiedMs: track.modifiedMs,
-            ),
-            title: Text(
-              track.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              '${track.artist} · ${track.album}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            onTap: () => audio.select(tracks, index),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Favorito',
-                  onPressed: () => library.toggleFavorite(track.id),
-                  icon: ThemeFavoriteIcon(
-                    selected: library.favorites.contains(track.id),
+          builder: (context, current) {
+            final selected = current.data?.id == track.id;
+            final colors = Theme.of(context).colorScheme;
+            return ListTile(
+              shape: libraryTileShape,
+              tileColor: colors.surfaceContainerLow,
+              selected: selected,
+              selectedTileColor: colors.primaryContainer,
+              selectedColor: colors.onPrimaryContainer,
+              leading: Artwork(
+                id: track.id,
+                library: library,
+                modifiedMs: track.modifiedMs,
+                cornerRadius: 12,
+              ),
+              title: Text(
+                track.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: selected ? FontWeight.w700 : null),
+              ),
+              subtitle: Text(
+                '${track.artist} · ${track.album}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onTap: () => audio.select(tracks, index),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (selected)
+                    const Tooltip(
+                      message: 'Pista actual',
+                      child: Icon(Icons.graphic_eq_rounded, size: 20),
+                    ),
+                  IconButton(
+                    tooltip: 'Favorito',
+                    onPressed: () => library.toggleFavorite(track.id),
+                    icon: ThemeFavoriteIcon(
+                      selected: library.favorites.contains(track.id),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
+                ],
+              ),
+            );
+          },
         );
-        return Material(
-          color: Colors.transparent,
-          clipBehavior: Clip.hardEdge,
-          child: TrackContextRegion(
-            open: (_) => openTrackMenu(track, playlist: playlist),
-            child: tile,
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+          child: Material(
+            type: MaterialType.transparency,
+            shape: libraryTileShape,
+            clipBehavior: Clip.antiAlias,
+            child: TrackContextRegion(
+              open: (_) => openTrackMenu(track, playlist: playlist),
+              child: tile,
+            ),
           ),
         );
       },
@@ -1904,21 +1963,26 @@ class _MusicHomeState extends State<MusicHome>
                   itemBuilder: (_, index) => playlistCard(names[index]),
                 )
               : ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   itemCount: names.length,
                   itemBuilder: (_, index) {
                     final name = names[index];
                     final missing = library.missingInPlaylist(name);
                     return TrackContextRegion(
                       open: (_) => openPlaylistMenu(name),
-                      child: ListTile(
-                        leading: PlaylistCover(library: library, name: name),
-                        title: Text(name),
-
-                        subtitle: Text(
-                          '${library.playlistTracks(name).length} disponibles'
-                          '${missing > 0 ? ' · $missing no disponibles' : ''}',
+                      child: Card(
+                        margin: const EdgeInsets.symmetric(vertical: 3),
+                        shape: libraryTileShape,
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          leading: PlaylistCover(library: library, name: name),
+                          title: Text(name),
+                          subtitle: Text(
+                            '${library.playlistTracks(name).length} disponibles'
+                            '${missing > 0 ? ' · $missing no disponibles' : ''}',
+                          ),
+                          onTap: () => selectGroup(name),
                         ),
-                        onTap: () => selectGroup(name),
                       ),
                     );
                   },
@@ -1986,6 +2050,7 @@ class _MusicHomeState extends State<MusicHome>
     open: (_) => openPlaylistMenu(name),
     child: Card(
       margin: EdgeInsets.zero,
+      shape: libraryTileShape,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => selectGroup(name),
@@ -2258,6 +2323,10 @@ class _MusicHomeState extends State<MusicHome>
         InterfaceScaleSetting(
           percent: library.interfaceScalePercent,
           onChanged: library.setInterfaceScalePercent,
+        ),
+        AppIconSetting(
+          preference: library.appIconPreference,
+          onChanged: library.setAppIcon,
         ),
         SettingsChoice<bool>(
           icon: Icons.view_list_outlined,
@@ -2991,11 +3060,13 @@ class Artwork extends StatefulWidget {
     this.size = 44,
     this.modifiedMs,
     this.showPlaceholder = true,
+    this.cornerRadius = 8,
   });
   final String? id;
   final int? modifiedMs;
   final double size;
   final bool showPlaceholder;
+  final double cornerRadius;
   final LibraryController library;
   @override
   State<Artwork> createState() => _ArtworkState();
@@ -3047,7 +3118,7 @@ class _ArtworkState extends State<Artwork> {
     width: widget.size,
     height: widget.size,
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(widget.cornerRadius),
       child: FutureBuilder(
         key: ValueKey((widget.id, loadedStamp, useThumbnail)),
         future: image,

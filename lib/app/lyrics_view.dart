@@ -22,11 +22,13 @@ class LyricsView extends StatefulWidget {
     this.directory,
     this.controller,
     this.loadCover,
+    this.animate = true,
   });
   final MusicHandler audio;
   final Future<Directory> Function()? directory;
   final LyricsController? controller;
   final Future<Uint8List?> Function(String)? loadCover;
+  final bool animate;
   @override
   State<LyricsView> createState() => _LyricsViewState();
 }
@@ -58,6 +60,14 @@ class _LyricsViewState extends State<LyricsView> {
   final scroll = ScrollController();
   bool headerHidden = false;
   final keys = <GlobalKey>[];
+  bool get reduceMotion =>
+      !widget.animate || MediaQuery.disableAnimationsOf(context);
+
+  Duration? readPlayingPosition() {
+    final player = widget.audio.player;
+    return player.playing ? player.position : null;
+  }
+
   Future<File> file(String id) async {
     final root =
         await (widget.directory?.call() ?? getApplicationSupportDirectory());
@@ -188,6 +198,7 @@ class _LyricsViewState extends State<LyricsView> {
         if (!mounted ||
             !following ||
             expected != generation ||
+            selected != active ||
             selected < 0 ||
             selected >= keys.length) {
           return;
@@ -197,9 +208,9 @@ class _LyricsViewState extends State<LyricsView> {
           Scrollable.ensureVisible(
             target,
             alignment: .42,
-            duration: MediaQuery.disableAnimationsOf(context)
+            duration: reduceMotion
                 ? Duration.zero
-                : const Duration(milliseconds: 420),
+                : const Duration(milliseconds: 480),
             curve: Curves.easeOutCubic,
           );
         }
@@ -244,7 +255,7 @@ class _LyricsViewState extends State<LyricsView> {
                     RepaintBoundary(
                       child: AnimatedContainer(
                         key: keys[i],
-                        duration: MediaQuery.disableAnimationsOf(context)
+                        duration: reduceMotion
                             ? Duration.zero
                             : const Duration(milliseconds: 420),
                         margin: const EdgeInsets.symmetric(vertical: 4),
@@ -265,11 +276,15 @@ class _LyricsViewState extends State<LyricsView> {
                             ),
                             title: LyricPhrase(
                               line: lyrics!.lines[i],
-                              position: i == selected
+                              position: i < selected
+                                  ? lyrics!.lines[i + 1].time
+                                  : i == selected
                                   ? position
                                   : Duration.zero,
                               active: i == selected,
                               blurInactive: following && selected >= 0,
+                              animate: widget.animate,
+                              readPlayingPosition: readPlayingPosition,
                             ),
                             onTap: locked
                                 ? null
@@ -368,6 +383,7 @@ class _LyricsViewState extends State<LyricsView> {
               initialData: widget.audio.player.position,
               builder: (context, position) => LyricBackdrop(
                 position: position.data ?? Duration.zero,
+                animate: widget.animate,
                 cover: songCover(image.data, item?.artUri),
                 child: scene && timed
                     ? GestureDetector(
@@ -377,8 +393,7 @@ class _LyricsViewState extends State<LyricsView> {
                           children: [
                             Positioned.fill(
                               child: AnimatedPadding(
-                                duration:
-                                    MediaQuery.disableAnimationsOf(context)
+                                duration: reduceMotion
                                     ? Duration.zero
                                     : const Duration(milliseconds: 230),
                                 curve: Curves.easeInOutCubic,
@@ -510,7 +525,7 @@ class _LyricsViewState extends State<LyricsView> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             AnimatedCrossFade(
-                              duration: MediaQuery.disableAnimationsOf(context)
+                              duration: reduceMotion
                                   ? Duration.zero
                                   : const Duration(milliseconds: 230),
                               sizeCurve: Curves.easeInOut,
