@@ -25,7 +25,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures { buildConfig = true }
     defaultConfig {
+        buildConfigField("boolean", "GITHUB_UPDATES", (System.getenv("RP_GITHUB_UPDATES") == "true").toString())
         applicationId = "com.example.rp_music"
         minSdk = flutter.minSdkVersion.coerceAtLeast(23)
         targetSdk = flutter.targetSdkVersion

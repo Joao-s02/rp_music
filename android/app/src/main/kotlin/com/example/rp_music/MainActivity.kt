@@ -16,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
 class MainActivity : AudioServiceActivity() {
+    private lateinit var updates: AppUpdates
     private var writeRequest: MethodChannel.Result? = null
     private var writeRoot: Uri? = null
     private var picker: MethodChannel.Result? = null
@@ -32,7 +33,7 @@ class MainActivity : AudioServiceActivity() {
         registerLauncherIcon(this, engine.dartExecutor.binaryMessenger)
         val mediaTools = MediaToolsBridge(this, worker)
         MethodChannel(engine.dartExecutor.binaryMessenger, "rp_music/media_tools").setMethodCallHandler(mediaTools::handle)
-        val updates = AppUpdates(this, worker)
+        updates = AppUpdates(this, worker)
         MethodChannel(engine.dartExecutor.binaryMessenger, "rp_music/updates").setMethodCallHandler(updates::handle)
         MethodChannel(engine.dartExecutor.binaryMessenger, "rp_music/system").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -339,6 +340,10 @@ class MainActivity : AudioServiceActivity() {
     @Deprecated("Uses the platform document picker result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == AppUpdates.SAVE_APK && ::updates.isInitialized) {
+            updates.finishExport(if (resultCode == Activity.RESULT_OK) data?.data else null)
+            return
+        }
         if (requestCode == 812) {
             val pending = writeRequest ?: return
             val root = writeRoot

@@ -2,10 +2,41 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../playback/music_handler.dart';
+
+class TrackPlaybackBars extends StatelessWidget {
+  const TrackPlaybackBars({
+    super.key,
+    required this.audio,
+    required this.animate,
+    this.size = 22,
+  });
+  final MusicHandler audio;
+  final bool animate;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: audio.playerStateStream.map((state) => state.playing).distinct(),
+    initialData: audio.player.playing,
+    builder: (_, state) => NowPlayingBars(
+      playing: state.data == true,
+      animate: animate,
+      size: size,
+    ),
+  );
+}
+
 /// Decorative playback indicator, not an audio spectrum measurement.
 class NowPlayingBars extends StatefulWidget {
-  const NowPlayingBars({super.key, required this.playing, this.size = 26});
+  const NowPlayingBars({
+    super.key,
+    required this.playing,
+    this.animate = true,
+    this.size = 26,
+  });
   final bool playing;
+  final bool animate;
   final double size;
   @override
   State<NowPlayingBars> createState() => _NowPlayingBarsState();
@@ -18,7 +49,9 @@ class _NowPlayingBarsState extends State<NowPlayingBars>
     duration: const Duration(milliseconds: 2100),
   );
   void update() {
-    if (widget.playing && !MediaQuery.disableAnimationsOf(context)) {
+    if (widget.playing &&
+        widget.animate &&
+        !MediaQuery.disableAnimationsOf(context)) {
       if (!motion.isAnimating) motion.repeat();
     } else {
       motion.stop();
@@ -62,11 +95,8 @@ class _NowPlayingBarsState extends State<NowPlayingBars>
               height:
                   widget.size *
                   (widget.playing
-                      ? .28 +
-                            .65 *
-                                (math
-                                    .sin(motion.value * math.pi * 2 + i * 1.7)
-                                    .abs())
+                      ? .59 +
+                            .22 * math.sin(motion.value * math.pi * 2 + i * 1.7)
                       : .28),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.primary,

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show ImageFilter;
 
 import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
@@ -31,6 +32,10 @@ class MusicAppearance extends ThemeExtension<MusicAppearance> {
     this.colors, {
     this.revision = 1,
   });
+
+  static const glassId = 'builtin-liquid-glass';
+  static final glass = MusicAppearance._('Liquid Glass', 0xff007aff, {}, {});
+  bool get isGlass => identical(this, glass);
 
   final int revision;
 
@@ -241,6 +246,30 @@ class ThemeIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appearance = Theme.of(context).extension<MusicAppearance>();
+    if (appearance?.isGlass == true) {
+      final glyph = switch (slot) {
+        'library' => Icons.queue_music_rounded,
+        'statistics' => Icons.insights_rounded,
+        'dailyMix' => Icons.auto_awesome_outlined,
+        'settings' => Icons.tune_rounded,
+        'more' => Icons.more_horiz_rounded,
+        'back' => Icons.arrow_back_ios_new_rounded,
+        'themes' => Icons.brush_outlined,
+        'search' => Icons.search_rounded,
+        'filter' => Icons.tune_rounded,
+        'favorite' => Icons.star_border_rounded,
+        'favoriteSelected' => Icons.star_rounded,
+        'folder' => Icons.folder_outlined,
+        'queue' => Icons.format_list_bulleted_rounded,
+        'lyrics' => Icons.chat_bubble_outline_rounded,
+        'details' => Icons.info_outline_rounded,
+        'refresh' => Icons.refresh_rounded,
+        'play' => Icons.play_arrow_rounded,
+        'pause' => Icons.pause_rounded,
+        _ => fallback,
+      };
+      return Icon(glyph, size: size, color: color);
+    }
     final alias = switch (slot) {
       'favorite' => 'favorites',
       'queue' || 'playlistAdd' => 'playlists',
@@ -304,6 +333,59 @@ class ThemeBrand extends StatelessWidget {
             errorBuilder: (_, _, _) => fallback,
           );
   }
+}
+
+class GlassSurface extends StatelessWidget {
+  const GlassSurface({super.key, required this.child, this.radius = 32});
+  final Widget child;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final corners = BorderRadius.circular(radius);
+    return ClipRRect(
+      borderRadius: corners,
+      child: BackdropFilter.grouped(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: dark
+                  ? const [Color(0xb5333336), Color(0xb51a1a1c)]
+                  : const [Color(0xd9ffffff), Color(0xbbe8e8ec)],
+            ),
+          ),
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: corners,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: dark ? .20 : .55),
+                width: .8,
+              ),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class GlassNavigation extends StatelessWidget {
+  const GlassNavigation({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) =>
+      Theme.of(context).extension<MusicAppearance>()?.isGlass == true
+      ? Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: GlassSurface(child: child),
+        )
+      : child;
 }
 
 class ThemeBackdrop extends StatelessWidget {
@@ -403,7 +485,9 @@ class ThemeLibrary extends ChangeNotifier {
         await _save(_packages, selection);
       } catch (_) {}
     }
-    if (selection != null && installed.containsKey(selection)) {
+    if (selection != null &&
+        (installed.containsKey(selection) ||
+            selection == MusicAppearance.glassId)) {
       await _select(selection);
     }
   }
@@ -463,7 +547,9 @@ class ThemeLibrary extends ChangeNotifier {
 
   Future<void> _select(String? id) async {
     final generation = ++_selection;
-    final next = installed[id];
+    final next = id == MusicAppearance.glassId
+        ? MusicAppearance.glass
+        : installed[id];
     await next?.prepareImages();
     if (_closed || generation != _selection) {
       if (next != active) next?.releaseImages();
@@ -701,6 +787,30 @@ class _ThemeLibraryViewState extends State<ThemeLibraryView> {
         : SettingsList(
             children: [
               if (busy) const LinearProgressIndicator(),
+              SettingsSection(
+                title: 'Incluidos en RP Music',
+                children: [
+                  for (final (id, name, icon) in [
+                    (null, 'RP Music', Icons.music_note_rounded),
+                    (
+                      MusicAppearance.glassId,
+                      'Liquid Glass',
+                      Icons.blur_on_rounded,
+                    ),
+                  ])
+                    ListTile(
+                      leading: SettingsIcon(icon),
+                      title: Text(name),
+                      selected: widget.themes.activeId == id,
+                      trailing: widget.themes.activeId == id
+                          ? const Icon(Icons.check_rounded)
+                          : null,
+                      onTap: busy
+                          ? null
+                          : () => run(() => widget.themes.apply(id)),
+                    ),
+                ],
+              ),
               Card(
                 margin: EdgeInsets.zero,
                 clipBehavior: Clip.antiAlias,
@@ -713,16 +823,6 @@ class _ThemeLibraryViewState extends State<ThemeLibraryView> {
                       leading: const SettingsIcon(Icons.file_open_outlined),
                       title: const Text('Importar tema'),
                       onTap: busy ? null : () => run(import),
-                    ),
-                    ListTile(
-                      title: const Text('RP Music'),
-                      subtitle: const Text('Tema predeterminado'),
-                      trailing: widget.themes.activeId == null
-                          ? const Icon(Icons.check)
-                          : null,
-                      onTap: busy
-                          ? null
-                          : () => run(() => widget.themes.apply(null)),
                     ),
                     for (final entry in widget.themes.installed.entries)
                       ListTile(

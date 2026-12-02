@@ -55,6 +55,8 @@ $env:RP_ANDROID_KEY_PASSWORD = $env:RP_ANDROID_STORE_PASSWORD
 $env:RP_ANDROID_KEYSTORE = $keyPath
 $env:RP_ANDROID_KEY_ALIAS = 'rp_music'
 $env:RP_LEGACY_PASSWORD = 'android'
+$previousGithubUpdates = $env:RP_GITHUB_UPDATES
+$env:RP_GITHUB_UPDATES = 'true'
 $env:RP_ANDROID_NO_DIRECT_INSTALLER = if ($NoDirectInstaller) { 'true' } else { 'false' }
 try {
     # Compare the legacy identity with the already published certificate before
@@ -121,5 +123,6 @@ try {
         Write-Output 'APK de revisión preparado. El resultado de Play Protect todavía requiere verificación independiente.'
     } finally { Pop-Location }
 } finally {
+    $env:RP_GITHUB_UPDATES = $previousGithubUpdates
     foreach ($name in @('RP_ANDROID_STORE_PASSWORD','RP_ANDROID_KEY_PASSWORD','RP_ANDROID_KEYSTORE','RP_ANDROID_KEY_ALIAS','RP_LEGACY_PASSWORD','RP_ANDROID_NO_DIRECT_INSTALLER')) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
 }

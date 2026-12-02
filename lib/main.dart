@@ -119,7 +119,18 @@ Future<void> main() async {
     await handler.restoreSession(controller.tracks);
     playbackReady.complete();
     unawaited(controller.warmLibraryThumbnails());
-    unawaited(controller.refresh());
+    if (Platform.isAndroid &&
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      // A widget or the media service can start the engine before an Activity
+      // attaches the library channel. Scan when the player first has a UI.
+      late final AppLifecycleListener listener;
+      listener = AppLifecycleListener(onResume: () {
+        listener.dispose();
+        unawaited(controller.refreshOnStartup());
+      });
+    } else {
+      unawaited(controller.refreshOnStartup());
+    }
     if (Platform.isAndroid) {
       try {
         await const MethodChannel('rp_music/system')

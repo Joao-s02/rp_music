@@ -87,7 +87,7 @@ Tras pruebas de integración recompilar siempre la entrada normal antes de entre
 
 ## Firma Android de distribución
 
-Desde el candidato0.3.14, una release Android exige credenciales de producción; no usa debug como fallback. Usar tools/build-android-signed.ps1 y verificar el APK final con linaje; [configuración y custodia](ANDROID-SIGNING.md). La transición inicial desde0.3.13 se abre desde Archivos/Descargas.
+Desde 0.6.1, el script de firma para las releases de GitHub activa `RP_GITHUB_UPDATES=true` durante la compilación. El perfil de distribución omite `REQUEST_INSTALL_PACKAGES`. RP descarga el archivo con consentimiento, verifica su SHA-256 y permite guardarlo mediante el selector de documentos. La persona abre el APK desde Archivos. Para una distribución por tienda, compila sin esa variable. La app remite a la tienda y omite las consultas de releases de GitHub. El perfil con instalador directo sigue reservado al control histórico. [Antecedente de Play Protect](PROBAR-PLAY-PROTECT-0.3.15.md).
 
 Desde el candidato0.3.15, release utiliza por defecto actualizaciones desde web/Archivos y retira REQUEST_INSTALL_PACKAGES mediante el manifiesto de release. La herramienta de firma adopta el mismo valor predeterminado. `-NoDirectInstaller:$false` reproduce exclusivamente el control de diagnóstico; no distribuirlo. Comparación de Play Protect y límites: [prueba local](PROBAR-PLAY-PROTECT-0.3.15.md).
 ## Motor de audio de Windows x64

@@ -100,7 +100,41 @@ class DeviceScanFixture extends MusicFiles {
       ], 0);
 }
 
+class StartupScanFixture extends MusicFiles {
+  StartupScanFixture(this.failures);
+  int failures;
+  int calls = 0;
+
+  @override
+  Future<ScanResult> scanDevice({List<Track> cached = const []}) async {
+    calls++;
+    if (calls <= failures) {
+      throw const FileSystemException('Volume unavailable');
+    }
+    return const ScanResult([Track(id: 'new', title: 'Nueva', folder: '.')], 0);
+  }
+}
+
 void main() {
+  for (final failures in [0, 1, 2]) {
+    test('arranque con $failures fallos de acceso al audio', () async {
+      final files = StartupScanFixture(failures);
+      final library =
+          LibraryController(MemoryStore(Directory.systemTemp), files)
+            ..scanWholeDevice = true
+            ..tracks = const [Track(id: 'old', title: 'Anterior', folder: '.')];
+      final messages = <String>[];
+      library.addListener(() {
+        if (library.message case final value?) messages.add(value);
+      });
+      await library.refreshOnStartup();
+      expect(files.calls, failures == 0 ? 1 : 2);
+      expect(library.tracks.single.id, failures == 2 ? 'old' : 'new');
+      expect(messages.isEmpty, failures < 2);
+      library.dispose();
+    });
+  }
+
   test(
     'escaneo general aplica filtros y conserva la carpeta anterior',
     () async {

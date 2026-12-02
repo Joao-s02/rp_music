@@ -13,6 +13,26 @@ import java.security.MessageDigest
 import java.util.concurrent.ExecutorService
 
 class AppUpdates(private val activity: MainActivity, private val worker: ExecutorService) {
+    companion object { const val SAVE_APK = 9412 }
+    private var exportResult: MethodChannel.Result? = null
+    private val verifiedFile get() = File(activity.filesDir, "updates/rp-music-update.apk")
+
+    fun finishExport(uri: Uri?) {
+        val result = exportResult ?: return
+        exportResult = null
+        if (uri == null) { result.success(false); return }
+        worker.execute {
+            try {
+                checkNotNull(activity.contentResolver.openOutputStream(uri, "wt")).use { output ->
+                    verifiedFile.inputStream().use { it.copyTo(output) }
+                }
+                activity.runOnUiThread { result.success(true) }
+            } catch (_: Exception) {
+                activity.runOnUiThread { result.error("save", "No se pudo guardar el APK completo.", null) }
+            }
+        }
+    }
+
     private fun directInstallationAvailable(): Boolean =
         activity.packageManager.getPackageInfo(activity.packageName, PackageManager.GET_PERMISSIONS)
             .requestedPermissions?.contains(android.Manifest.permission.REQUEST_INSTALL_PACKAGES) == true
@@ -42,10 +62,28 @@ class AppUpdates(private val activity: MainActivity, private val worker: Executo
     fun handle(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "info" -> result.success(mapOf(
+                "githubUpdates" to BuildConfig.GITHUB_UPDATES,
                 "directInstall" to directInstallationAvailable(),
                 "arm64" to Build.SUPPORTED_ABIS.contains("arm64-v8a"),
                 "directory" to File(activity.filesDir, "updates").canonicalPath
             ))
+            "saveApk" -> {
+                if (!BuildConfig.GITHUB_UPDATES || exportResult != null || !verifiedFile.isFile) {
+                    result.error("unavailable", "Descarga no disponible", null); return
+                }
+                try {
+                    exportResult = result
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/vnd.android.package-archive"
+                        putExtra(Intent.EXTRA_TITLE, "RP-Music-actualizacion.apk")
+                    }
+                    activity.startActivityForResult(intent, SAVE_APK)
+                } catch (_: Exception) {
+                    exportResult = null
+                    result.error("picker", "No se pudo abrir Archivos.", null)
+                }
+            }
             "openPage" -> {
                 val url = call.argument<String>("url") ?: ""
                 if (!url.startsWith("https://github.com/Joao-s02/rp_music/releases/tag/")) { result.error("url", "Enlace no permitido", null); return }

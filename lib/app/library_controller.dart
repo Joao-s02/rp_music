@@ -553,7 +553,13 @@ class LibraryController extends ChangeNotifier {
   Future<void> refresh([String? selectedRoot]) =>
       _refresh(selectedRoot, wholeDevice: null);
 
-  Future<void> _refresh(String? selectedRoot, {bool? wholeDevice}) async {
+  Future<void> refreshOnStartup() => _refresh(null, retryStartupScan: true);
+
+  Future<void> _refresh(
+    String? selectedRoot, {
+    bool? wholeDevice,
+    bool retryStartupScan = false,
+  }) async {
     final device = wholeDevice ?? scanWholeDevice;
     final candidate = selectedRoot ?? root;
     if ((!device && candidate == null) || scanning || deleting) return;
@@ -570,7 +576,7 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
     try {
       final filtered = minimumAudioSeconds > 0 || excludedFolders.isNotEmpty;
-      final result = device
+      Future<ScanResult> scan() async => device
           ? await files.scanDevice(cached: previousTracks)
           : await files.scan(
               candidate!,
@@ -602,6 +608,21 @@ class LibraryController extends ChangeNotifier {
                 notifyListeners();
               },
             );
+      late ScanResult result;
+      try {
+        result = await scan();
+      } on Exception {
+        if (!retryStartupScan) rethrow;
+        tracks = previousTracks;
+        root = previousRoot;
+        staging.clear();
+        positions.clear();
+        scanProcessed = 0;
+        scanTotal = 0;
+        notifyListeners();
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        result = await scan();
+      }
       // Commit only after a successful scan; cancellation/failure keeps the previous library.
       final excluded = excludedFolders
           .map((folder) => _normalizeScanPath(folderLabel(folder)))

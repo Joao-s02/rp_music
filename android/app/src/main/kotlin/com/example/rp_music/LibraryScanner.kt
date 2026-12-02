@@ -110,6 +110,7 @@ class LibraryScanner(private val context: Context,
             else setOf("external")
         val tracks = mutableListOf<Map<String, Any>>()
         var skipped = 0
+        check(volumes.isNotEmpty()) { "Almacenamiento de audio no disponible" }
         for (volume in volumes) {
             val uri = MediaStore.Audio.Media.getContentUri(volume)
             val pathColumn = if (modern) MediaStore.MediaColumns.RELATIVE_PATH else "_data"
@@ -120,10 +121,7 @@ class LibraryScanner(private val context: Context,
             } catch (_: IllegalArgumentException) {
                 context.contentResolver.query(uri, columns, null, null, null)
             }
-            if (cursor == null) {
-                skipped++
-                continue
-            }
+            checkNotNull(cursor) { "Volumen de audio temporalmente no disponible" }
             cursor.use {
                 while (it.moveToNext()) {
                     val name = it.getString(1) ?: continue

@@ -130,7 +130,7 @@ class _AlbumDetailViewState extends State<AlbumDetailView> {
                       style: theme.textTheme.titleLarge,
                     ),
                   ),
-                  PopupMenuButton<_AlbumAction>(
+                  CollectionOptions<_AlbumAction>(
                     tooltip: 'Opciones del álbum',
                     icon: const ThemeIcon('more', Icons.more_vert),
                     shape: optionMenuShape,

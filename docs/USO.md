@@ -30,7 +30,7 @@ Consulta [los cambios](CAMBIOS-0.5.1.md) y [las pruebas](PRUEBAS-0.5.1.md) de es
 
 Escucha la biblioteca local desde Biblioteca, Favoritos y Listas. Letras lee las incrustadas y permite importar LRC/TXT. Las letras de la antigua búsqueda en línea identificadas por su marca de origen se eliminan del almacenamiento privado al arrancar esta versión.
 
-En **Ajustes → Apariencia → Temas**, importa un archivo `.rptheme` o instala Minimalista desde el catálogo de prueba. El tema se aplica a toda la app. Pulsa **RP Music** para volver al aspecto predeterminado o usa la papelera para quitar un tema instalado. [Crear un tema](TEMAS.md).
+En **Ajustes → Apariencia → Temas**, selecciona Liquid Glass entre los temas incluidos, importa un archivo `.rptheme` o instala Minimalista desde el catálogo de prueba. El tema se aplica a toda la app. Pulsa **RP Music** para volver al aspecto predeterminado o usa la papelera para quitar un tema instalado. [Crear un tema](TEMAS.md).
 
 La versión tiene pruebas automatizadas y compilaciones verificadas. La actualización real y las pruebas de escucha en dispositivos siguen pendientes.
 
@@ -61,3 +61,5 @@ flutter test --no-pub --reporter expanded --concurrency=1 test/library_recovery_
 ```
 
 [Pruebas y límites de la entrega](PRUEBAS-0.3.20.md).
+
+En la edición Android de GitHub, **Actualizar** descarga la nueva versión. **Más tarde** cierra el aviso y **Cancelar descarga** elimina la descarga parcial. Cuando RP comprueba el SHA-256, pulsa **Guardar APK**, elige la carpeta y abre el archivo desde Archivos.

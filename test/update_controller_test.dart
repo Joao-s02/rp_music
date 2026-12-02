@@ -113,6 +113,14 @@ class FakePlatform extends UpdatePlatform {
   bool installerAllowed = true;
   int installs = 0;
   bool directInstall = true;
+  bool? githubUpdates;
+  int exports = 0;
+  @override
+  Future<bool> saveApk() async {
+    exports++;
+    return true;
+  }
+
   int pageOpens = 0;
   String? lastPage;
   @override
@@ -120,6 +128,7 @@ class FakePlatform extends UpdatePlatform {
     'arm64': true,
     'directory': directory.path,
     'directInstall': directInstall,
+    'githubUpdates': githubUpdates,
   };
   @override
   Future<bool> install(File apk, AppRelease release) async {
@@ -416,6 +425,53 @@ void main() {
       },
     );
   }
+  test(
+    'canal GitHub exporta el APK verificado sin abrir el instalador',
+    () async {
+      final payload = [1, 2, 3, 4];
+      final platform = FakePlatform(temp)
+        ..githubUpdates = true
+        ..directInstall = false;
+      var requests = 0;
+      final updater = UpdateController(
+        LocalStore(temp),
+        platform: platform,
+        android: true,
+        clientFactory: () => FakeClient(
+          requests++ == 0
+              ? FakeResponse([
+                  utf8.encode(
+                    jsonEncode([
+                      fixture(digest: sha256.convert(payload).toString()),
+                    ]),
+                  ),
+                ])
+              : FakeResponse([payload]),
+        ),
+      );
+      await updater.check(manual: true);
+      expect(requests, 1);
+      await updater.download();
+      expect(await updater.downloaded!.readAsBytes(), payload);
+      await updater.saveApk();
+      expect(platform.exports, 1);
+      expect(platform.installs, 0);
+      expect(platform.pageOpens, 0);
+      updater.dispose();
+    },
+  );
+  test('edición de tienda omite consulta y descarga de GitHub', () async {
+    final updater = UpdateController(
+      LocalStore(temp),
+      platform: FakePlatform(temp)..githubUpdates = false,
+      android: true,
+      clientFactory: () => FakeClient(FakeResponse([]), offline: true),
+    );
+    await updater.check(manual: true);
+    expect(updater.message, contains('tienda'));
+    expect(updater.available, isNull);
+    updater.dispose();
+  });
   test('cancelar elimina archivo parcial sin ejecutar instalador', () async {
     var calls = 0;
     final platform = FakePlatform(temp);

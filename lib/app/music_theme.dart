@@ -119,6 +119,18 @@ ThemeData musicTheme(
       onSecondary: seeded.onSecondary,
     );
   }
+  final glass = appearance?.isGlass == true;
+  if (glass) {
+    colors = colors.copyWith(
+      surface: dark ? Colors.black : const Color(0xfffafafa),
+      primary: accent == null
+          ? (dark ? const Color(0xff409cff) : const Color(0xff0066cd))
+          : colors.primary,
+      surfaceContainerLow: colors.surface.withValues(alpha: .66),
+      surfaceContainer: colors.surface.withValues(alpha: .74),
+      surfaceContainerLowest: colors.surface.withValues(alpha: .83),
+    );
+  }
   if (pureBlack) {
     colors = colors.copyWith(
       surface: Colors.black,
@@ -137,10 +149,35 @@ ThemeData musicTheme(
   );
   return base.copyWith(
     extensions: [?appearance],
+    appBarTheme: glass
+        ? AppBarThemeData(
+            backgroundColor: colors.surface,
+            foregroundColor: colors.onSurface,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            centerTitle: false,
+            titleSpacing: 4,
+            iconTheme: IconThemeData(color: colors.primary, size: 23),
+            titleTextStyle: base.textTheme.titleLarge?.copyWith(
+              color: colors.onSurface,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          )
+        : null,
+    actionIconTheme: glass
+        ? ActionIconThemeData(
+            backButtonIconBuilder: (_) =>
+                const Icon(Icons.arrow_back_ios_new_rounded),
+          )
+        : null,
     scaffoldBackgroundColor:
         !pureBlack && appearance?.images.containsKey('background') == true
         ? Colors.transparent
         : colors.surface,
+    listTileTheme: const ListTileThemeData(
+      titleAlignment: ListTileTitleAlignment.center,
+    ),
     textTheme: base.textTheme.copyWith(
       headlineMedium: base.textTheme.headlineMedium?.copyWith(
         fontFamily: 'Plus Jakarta Sans',
@@ -153,9 +190,13 @@ ThemeData musicTheme(
       ),
     ),
     cardTheme: CardThemeData(
-      color: colors.surfaceContainer,
+      color: glass
+          ? (dark ? const Color(0xff1c1c1e) : Colors.white)
+          : colors.surfaceContainer,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(glass ? 24 : 16),
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -173,7 +214,9 @@ ThemeData musicTheme(
       shape: const StadiumBorder(),
     ),
     navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: colors.surfaceContainerLowest,
+      backgroundColor: glass
+          ? Colors.transparent
+          : colors.surfaceContainerLowest,
       indicatorColor: colors.primary.withValues(alpha: 0.12),
       selectedIconTheme: IconThemeData(color: colors.primary),
       selectedLabelTextStyle: TextStyle(
@@ -183,11 +226,13 @@ ThemeData musicTheme(
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: colors.surfaceContainerLowest,
+      backgroundColor: glass
+          ? Colors.transparent
+          : colors.surfaceContainerLowest,
       indicatorColor: colors.primary.withValues(alpha: 0.12),
       labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
       labelTextStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 11)),
-      height: 72,
+      height: glass ? 60 : 72,
     ),
     sliderTheme: base.sliderTheme.copyWith(
       trackHeight: 4,

@@ -4,7 +4,15 @@ Reproductor local para Android y Windows. Abre tu biblioteca y escucha música s
 
 [Descargas para Android universal, ARM64 y Windows](https://github.com/Joao-s02/rp_music/releases/latest) · [Documentación](docs/README.md)
 
-## RP Music 0.6.0 Beta en desarrollo
+## RP Music 0.6.1 Beta
+
+Liquid Glass viene incluido en Ajustes → Apariencia → Temas. En móvil, el minirreproductor y la navegación flotan sobre las pistas y el mix. El reproductor abierto toma su fondo de la portada. Los tonos del selector muestran cómo quedan el botón y su fondo. La biblioteca centra el título y el artista junto a la portada. La pista actual muestra barras suaves y puedes cambiar su favorito manteniendo pulsada la fila.
+
+En Android, la edición de GitHub permite descargar una actualización desde RP, cancelar mientras se descarga y guardar el APK verificado para abrirlo desde Archivos. El permiso de instalación sigue fuera del APK de distribución.
+
+El escaneo inicial reintenta un fallo transitorio de acceso a la música. Liquid Glass agrupa el desenfoque de los controles inferiores. [Cambios de esta versión](docs/CAMBIOS-0.6.1.md).
+
+## RP Music 0.6.0 Beta
 
 Ajustes → Apariencia incluye los iconos Original, Navidad y Monocromo. El modo Automático usa Navidad durante diciembre de 2026. Mix diario marca la pista actual en el collage y en la lista, y ofrece reproducción aleatoria. Biblioteca redondea las filas, marca la pista actual y simplifica los menús de Listas y Carpetas. Letras ilumina progresivamente las palabras sincronizadas y suaviza el cambio de frase.
 

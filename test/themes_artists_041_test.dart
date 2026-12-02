@@ -49,6 +49,23 @@ void main() {
     }
   });
 
+  test('Liquid Glass se restaura sin paquetes descargados', () async {
+    final directory = await Directory.systemTemp.createTemp('rp_glass_');
+    addTearDown(() => directory.delete(recursive: true));
+    final store = LocalStore(directory);
+    final themes = ThemeLibrary(store);
+    await themes.initialize();
+    await themes.apply(MusicAppearance.glassId);
+    themes.dispose();
+    final restored = ThemeLibrary(store);
+    addTearDown(restored.dispose);
+    await restored.initialize();
+    expect(restored.active?.isGlass, isTrue);
+    expect(restored.installed, isEmpty);
+    await restored.apply(null);
+    expect(restored.active, isNull);
+  });
+
   test(
     'la carátula reutiliza la lectura y se invalida al cambiar el archivo',
     () async {

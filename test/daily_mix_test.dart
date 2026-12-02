@@ -4,6 +4,7 @@ import 'package:rp_music/app/app_icon.dart';
 import 'package:rp_music/app/daily_mix_view.dart';
 import 'package:rp_music/app/library_controller.dart';
 import 'package:rp_music/app/music_app.dart';
+import 'package:rp_music/app/now_playing_bars.dart';
 import 'package:rp_music/data/music_files.dart';
 import 'package:rp_music/domain/daily_mix.dart';
 import 'package:rp_music/domain/track.dart';
@@ -53,6 +54,7 @@ void main() {
     tester,
   ) async {
     final library = LibraryController(MemoryStore(), MusicFiles())
+      ..animateTabChanges = false
       ..loading = false
       ..root = 'Local'
       ..tracks = tracks;
@@ -66,7 +68,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(audio.index, 1);
     expect(audio.tracks.map((track) => track.id), mix.ids);
-    expect(find.byTooltip('Pista actual'), findsOneWidget);
+    final row = find.byWidgetPredicate(
+      (w) => w is ListTile && w.selected && w.trailing is TrackPlaybackBars,
+    );
+    final tile = tester.widget<ListTile>(row.first);
+    expect(tile.selected, isTrue);
+    expect(tile.trailing, isA<TrackPlaybackBars>());
     await tester.tap(find.byTooltip('Reproducir mix en aleatorio'));
     await tester.pumpAndSettle();
     expect(audio.shuffle, isTrue);

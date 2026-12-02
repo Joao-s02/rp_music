@@ -18,6 +18,7 @@ import 'lyrics_view.dart';
 import 'playback_queue.dart';
 import 'song_transition.dart';
 import '../themes/theme_library.dart';
+import 'option_menu.dart';
 
 class ExpandedPlayer extends StatefulWidget {
   const ExpandedPlayer({
@@ -45,7 +46,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
     if (await _openOutputAction('show') || !mounted) return;
     final routes = await _availableOutputRoutes();
     if (!mounted) return;
-    final action = await showModalBottomSheet<String>(
+    final action = await showOptionSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (sheet) => SafeArea(
@@ -209,6 +210,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
             final landscape = box.maxWidth >= 560 && height < 520;
             final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
             final dense = height < 440 || height < 560 && textScale > 1.3;
+            final glass = theme.extension<MusicAppearance>()?.isGlass == true;
             final metadata = SongTransition(
               trackId: item?.id,
               enabled: library.animateTabChanges,
@@ -323,7 +325,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: colors.primary.withValues(alpha: .14),
+                              color: glass
+                                  ? Colors.transparent
+                                  : colors.primary.withValues(alpha: .14),
                               blurRadius: 28,
                               spreadRadius: 3,
                             ),
@@ -332,10 +336,14 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                         child: IconButton.filled(
                           tooltip: playing ? 'Pausar' : 'Reproducir',
                           style: IconButton.styleFrom(
+                            backgroundColor: glass ? Colors.transparent : null,
+                            foregroundColor: glass ? colors.onSurface : null,
                             fixedSize: Size.square(dense ? 56 : 64),
                             padding: EdgeInsets.zero,
                             alignment: Alignment.center,
-                            iconSize: dense ? 32 : 36,
+                            iconSize: glass
+                                ? (dense ? 48 : 56)
+                                : (dense ? 32 : 36),
                           ),
                           onPressed: () =>
                               playing ? audio.pause() : audio.play(),
@@ -519,10 +527,11 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                       const SizedBox(height: 8),
                       metadata,
                       const SizedBox(height: 4),
-                      actions,
+                      if (!glass) actions,
                       timeline,
                       if (!widget.artworkFirst) Expanded(child: artwork),
                       controls,
+                      if (glass) actions,
                     ],
                   );
             return GestureDetector(
@@ -604,7 +613,7 @@ class PlayerOptions extends StatelessWidget {
               Uri.tryParse(track.id)?.scheme == 'content'
           ? track.id
           : null;
-      final action = await showModalBottomSheet<String>(
+      final action = await showOptionSheet<String>(
         context: context,
         showDragHandle: true,
         builder: (sheet) => SafeArea(

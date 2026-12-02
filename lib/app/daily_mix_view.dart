@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../domain/daily_mix.dart';
 import '../playback/music_handler.dart';
 import 'library_controller.dart';
+import 'now_playing_bars.dart';
 import 'music_app.dart' show Artwork;
 
 enum MixCollageStyle {
@@ -131,7 +132,12 @@ class _DailyMixViewState extends State<DailyMixView>
           constraints: const BoxConstraints(maxWidth: 660),
           child: ListView(
             key: PageStorageKey(day),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              8,
+              20,
+              28 + MediaQuery.paddingOf(context).bottom,
+            ),
             children: [
               Text(
                 mix.title == 'Redescubre tu biblioteca'
@@ -175,8 +181,9 @@ class _DailyMixViewState extends State<DailyMixView>
                                       backgroundColor: colors.primaryContainer,
                                       foregroundColor:
                                           colors.onPrimaryContainer,
-                                      child: const Icon(
-                                        Icons.graphic_eq_rounded,
+                                      child: TrackPlaybackBars(
+                                        audio: audio,
+                                        animate: library.animateTabChanges,
                                         size: 18,
                                       ),
                                     ),
@@ -254,9 +261,9 @@ class _DailyMixViewState extends State<DailyMixView>
                         overflow: TextOverflow.ellipsis,
                       ),
                       trailing: item.data == track.id
-                          ? const Tooltip(
-                              message: 'Pista actual',
-                              child: Icon(Icons.graphic_eq_rounded),
+                          ? TrackPlaybackBars(
+                              audio: audio,
+                              animate: library.animateTabChanges,
                             )
                           : null,
                       onTap: () => play(index),

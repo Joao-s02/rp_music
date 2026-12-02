@@ -155,6 +155,7 @@ abstract class UpdatePlatform {
   Future<bool> install(File apk, AppRelease release);
   Future<void> openPage(String url);
   Future<void> reveal(File file) async {}
+  Future<bool> saveApk() async => false;
 }
 
 class NativeUpdatePlatform implements UpdatePlatform {
@@ -169,6 +170,9 @@ class NativeUpdatePlatform implements UpdatePlatform {
           'directory':
               '${(await getApplicationSupportDirectory()).path}/updates',
         };
+  @override
+  Future<bool> saveApk() async =>
+      await channel.invokeMethod<bool>('saveApk') ?? false;
   @override
   Future<bool> install(File apk, AppRelease release) async =>
       await channel.invokeMethod<bool>('install', {
@@ -222,7 +226,12 @@ class UpdateController extends ChangeNotifier {
   AppRelease? available;
   File? downloaded;
   Map<String, dynamic> _info = {};
-  bool get manualAndroidUpdates => android && _info['directInstall'] == false;
+  bool get exportAndroidApk =>
+      android &&
+      _info['githubUpdates'] == true &&
+      _info['directInstall'] == false;
+  bool get manualAndroidUpdates =>
+      android && !exportAndroidApk && _info['directInstall'] == false;
   HttpClient? _downloadClient;
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -313,6 +322,15 @@ class UpdateController extends ChangeNotifier {
       ..connectionTimeout = const Duration(seconds: 10);
     try {
       _info = await platform.info().timeout(const Duration(seconds: 5));
+      if (android && _info['githubUpdates'] == false) {
+        available = null;
+        downloaded = null;
+        if (manual) {
+          message =
+              'Consulta las actualizaciones en tu tienda de aplicaciones.';
+        }
+        return;
+      }
       final response = await _get(
         client,
         Uri.https('api.github.com', '/repos/Joao-s02/rp_music/releases', {
@@ -352,7 +370,7 @@ class UpdateController extends ChangeNotifier {
 
   Future<void> download() async {
     final release = available;
-    if (release == null || downloading || installing) return;
+    if (release == null || checking || downloading || installing) return;
     if (manualAndroidUpdates) {
       await openRelease();
       return;
@@ -369,7 +387,7 @@ class UpdateController extends ChangeNotifier {
     _downloadClient = client;
     try {
       _info = await platform.info().timeout(const Duration(seconds: 5));
-      if (_cancelled) return;
+      if (_cancelled) throw const HttpException('Cancelado');
       final directory = Directory(_info['directory'] as String);
       await directory.create(recursive: true);
       final target = File(
@@ -409,7 +427,16 @@ class UpdateController extends ChangeNotifier {
       if (_cancelled) throw const HttpException('Cancelado');
       if (await target.exists()) await target.delete();
       downloaded = await partial.rename(target.path);
-      message = android ? 'Descarga verificada. Pulsa Instalar actualización.' : 'ZIP verificado. Extrae la nueva versión en otra carpeta y cierra la anterior desde la bandeja.';
+      if (_cancelled) {
+        await downloaded!.delete();
+        downloaded = null;
+        throw const HttpException('Cancelado');
+      }
+      message = exportAndroidApk
+          ? 'APK verificado. Guárdalo y ábrelo desde Archivos.'
+          : android
+          ? 'Descarga verificada. Pulsa Instalar actualización.'
+          : 'ZIP verificado. Extrae la nueva versión en otra carpeta y cierra la anterior desde la bandeja.';
     } catch (_) {
       message = _cancelled
           ? 'Descarga cancelada.'
@@ -427,12 +454,32 @@ class UpdateController extends ChangeNotifier {
     }
   }
 
+  Future<void> saveApk() async {
+    if (!exportAndroidApk || downloaded == null || installing || downloading) {
+      return;
+    }
+    installing = true;
+    _notify();
+    try {
+      final saved = await platform.saveApk();
+      message = saved == true
+          ? 'APK guardado. Ábrelo en Archivos para actualizar RP Music.'
+          : 'Guardado cancelado. Puedes volver a elegir la carpeta.';
+    } catch (_) {
+      message = 'No se pudo guardar el APK. Vuelve a elegir la carpeta.';
+    } finally {
+      installing = false;
+      _notify();
+    }
+  }
+
   void cancelDownload() {
     _cancelled = true;
     _downloadClient?.close(force: true);
   }
 
   Future<void> install() async {
+    if (exportAndroidApk) return saveApk();
     if (manualAndroidUpdates) {
       await openRelease();
       return;
