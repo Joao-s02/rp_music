@@ -465,6 +465,10 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                 pause();
                 result.success(new HashMap<String, Object>());
                 break;
+            case "rpMixTone":
+                mixProcessor.setTone(call.argument("low"),call.argument("mid"),call.argument("high"),call.argument("sweep"));
+                result.success(null);
+                break;
             case "setVolume":
                 setVolume((float) ((double) ((Double) call.argument("volume"))));
                 result.success(new HashMap<String, Object>());
@@ -786,11 +790,18 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         player.prepare();
     }
 
+    private final RpMixProcessor mixProcessor = new RpMixProcessor();
     private void ensurePlayerInitialized() {
         if (player == null) {
             RenderersFactory renderersFactory = (eventHandler, videoListener, audioListener, textOutput, metadataOutput) -> {
-                Renderer[] defaultRenderers = new DefaultRenderersFactory(context)
-                    .createRenderers(eventHandler, videoListener, audioListener, textOutput, metadataOutput);
+                Renderer[] defaultRenderers = new DefaultRenderersFactory(context) {
+                    @Override protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(Context ctx, boolean enableFloat, boolean playbackParams) {
+                        return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(ctx)
+                            .setEnableAudioTrackPlaybackParams(playbackParams)
+                            .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[]{mixProcessor})
+                            .build();
+                    }
+                }.createRenderers(eventHandler, videoListener, audioListener, textOutput, metadataOutput);
                 Renderer[] allRenderers = Arrays.copyOf(defaultRenderers, defaultRenderers.length + 1);
                 allRenderers[defaultRenderers.length] = new ObserverRenderer();
                 return allRenderers;

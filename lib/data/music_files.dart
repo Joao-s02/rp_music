@@ -1,3 +1,10 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'beat_grid.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -53,6 +60,124 @@ class MusicFiles {
 
   Future<ReplayGainTags?> replayGain(String id) =>
       _withTagFile(id, ReplayGainTags.read);
+
+  Future<int?> beatGrid(String id) => _readMixerFile(id, analyzeBeatGrid);
+  static final _pendingWaves = <String, Future<MixOverview?>>{};
+  Future<MixOverview?> overview(Track track) {
+    final key = sha256
+        .convert(
+          utf8.encode(
+            jsonEncode([
+              track.id,
+              track.modifiedMs,
+              track.size,
+              track.durationMs,
+            ]),
+          ),
+        )
+        .toString();
+    return _pendingWaves.putIfAbsent(
+      key,
+      () => _cachedOverview(track, key).whenComplete(() {
+        _pendingWaves.remove(key);
+      }),
+    );
+  }
+
+  Future<MixOverview?> _cachedOverview(Track track, String key) async {
+    File? cache;
+    MixOverview? previous;
+    try {
+      final root = await getTemporaryDirectory();
+      cache = File('${root.path}/mix-waves-v2/$key');
+      if (await cache.exists()) {
+        final bytes = await cache.readAsBytes();
+        if (bytes.length == 8197 || bytes.length == 8198 && bytes.last == 1) {
+          previous = (
+            key: bytes[4],
+            grid: ByteData.sublistView(bytes).getUint32(0),
+            peaks: Uint8List.sublistView(bytes, 5, 8197),
+          );
+          if (!Platform.isAndroid ||
+              bytes.length == 8198 ||
+              previous.key != 0 ||
+              previous.grid != 0) {
+            return previous;
+          }
+        }
+      }
+    } on Exception {
+      /* A cache miss must not block decoding. */
+    }
+    MixOverview? result;
+    try {
+      result = await _decodeOverview(track);
+    } on Exception {
+      if (previous == null) rethrow;
+    }
+    if (result != null && cache != null) {
+      try {
+        await cache.parent.create(recursive: true);
+        final bytes = Uint8List(8198);
+        bytes[8197] = 1;
+        ByteData.sublistView(bytes).setUint32(0, result.grid);
+        bytes[4] = result.key;
+        bytes.setRange(5, 8197, result.peaks);
+        final temp = File('${cache.path}.pending');
+        await temp.writeAsBytes(bytes);
+        await temp.rename(cache.path);
+      } on FileSystemException {
+        /* The decoded samples are still usable. */
+      }
+    }
+    return result ?? previous;
+  }
+
+  Future<Uint8List?> waveformWindow(Track track, int startMs, int endMs) =>
+      _channel.invokeMethod<Uint8List>('decodeMixerWaveform', {
+        'id': track.id,
+        'durationMs': track.durationMs,
+        'startMs': startMs,
+        'endMs': endMs,
+      });
+
+  Future<MixOverview?> _decodeOverview(Track track) async {
+    final duration = track.durationMs;
+    if (duration <= 0) return null;
+    try {
+      final result = await _readMixerFile(
+        track.id,
+        (file) => analyzeOverview(file, duration),
+      );
+      if (result != null || !Platform.isAndroid) return result;
+    } on PlatformException {
+      if (!Platform.isAndroid) rethrow;
+    }
+    final analysis = await _channel.invokeMapMethod<String, dynamic>(
+      'decodeMixerOverview',
+      {'id': track.id, 'durationMs': duration},
+    );
+    return analysis == null
+        ? null
+        : (
+            peaks: analysis['peaks'] as Uint8List,
+            grid: 0,
+            key: analysis['key'] as int,
+          );
+  }
+
+  Future<T?> _readMixerFile<T>(String id, T? Function(File) analyze) async {
+    if (!Platform.isAndroid || !id.startsWith('content://')) {
+      return Isolate.run(() => analyze(File(id)));
+    }
+    final fd = await _channel.invokeMethod<int>('openMixerInput', {'id': id});
+    if (fd == null) return null;
+    try {
+      return await Isolate.run(() => analyze(File('/proc/self/fd/$fd')));
+    } finally {
+      await _channel.invokeMethod<void>('closeMixerInput', {'fd': fd});
+    }
+  }
 
   Future<T?> _withTagFile<T>(String id, T? Function(File) read) async {
     if (id.startsWith('rpmusic-source:')) return null;

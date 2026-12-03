@@ -4,6 +4,7 @@
 #include <shellapi.h>
 #include <flutter/standard_method_codec.h>
 #include "resource.h"
+#include "rewind_share.h"
 #pragma comment(lib, "shell32.lib")
 
 namespace {
@@ -68,6 +69,12 @@ bool FlutterWindow::OnCreate() {
       &flutter::StandardMethodCodec::GetInstance());
   desktop_channel_->SetMethodCallHandler([this](const auto& call, auto result) {
     const auto& method = call.method_name();
+    if (method == "shareRewind") {
+      const auto* bytes = std::get_if<std::vector<uint8_t>>(call.arguments());
+      if (bytes && ShareRewind(GetHandle(), *bytes)) result->Success();
+      else result->Error("share", "No se pudo compartir la imagen.");
+      return;
+    }
     if (method == "initialize") {
       desktop_ready_ = true;
       result->Success(flutter::EncodableValue(AddTrayIcon()));

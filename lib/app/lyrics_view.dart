@@ -23,11 +23,13 @@ class LyricsView extends StatefulWidget {
     this.controller,
     this.loadCover,
     this.animate = true,
+    this.motion = 'Original RP',
   });
   final MusicHandler audio;
   final Future<Directory> Function()? directory;
   final LyricsController? controller;
   final Future<Uint8List?> Function(String)? loadCover;
+  final String motion;
   final bool animate;
   @override
   State<LyricsView> createState() => _LyricsViewState();
@@ -276,6 +278,10 @@ class _LyricsViewState extends State<LyricsView> {
                             ),
                             title: LyricPhrase(
                               line: lyrics!.lines[i],
+                              motion: widget.motion,
+                              end:
+                                  lyrics!.lines.elementAtOrNull(i + 1)?.time ??
+                                  widget.audio.player.duration,
                               position: i < selected
                                   ? lyrics!.lines[i + 1].time
                                   : i == selected

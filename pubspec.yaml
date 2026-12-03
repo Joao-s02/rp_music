@@ -1,13 +1,14 @@
 name: rp_music
 description: Reproductor local con temas para Android y Windows.
 publish_to: none
-version: 0.6.1+58
+version: 0.7.0+59
 environment:
   sdk: ^3.13.5
 dependencies:
   flutter:
     sdk: flutter
   just_audio: ^0.10.6
+  ffi: ^2.2.0
   crypto: ^3.0.7
   audio_session: ^0.2.4
   audio_service: ^0.18.19
@@ -39,6 +40,10 @@ flutter:
     - LICENSE
     - BRANDING.md
     - THIRD_PARTY_NOTICES.md
+    - android/app/src/main/assets/licenses/ANDROID-THIRD-PARTY-NOTICES.md
+    - android/app/src/main/assets/licenses/kotlin-stdlib/
+    - third_party/windows_audio/NOTICE.md
+    - third_party/windows_audio/LGPL-3.0.txt
     - assets/licenses/
     - assets/fonts/Inter-OFL.txt
     - assets/fonts/PlusJakartaSans-OFL.txt

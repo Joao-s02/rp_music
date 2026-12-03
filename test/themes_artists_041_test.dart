@@ -724,8 +724,11 @@ void main() {
         image.file.path,
       );
       expect(
-        await offline.photo('Oscar Maydon', trackTitle: 'Canción diferente'),
-        isNull,
+        (await offline.photo(
+          'Oscar Maydon',
+          trackTitle: 'Canción diferente',
+        ))?.file.path,
+        image.file.path,
       );
       offline.dispose();
       await dir.delete(recursive: true);

@@ -11,7 +11,7 @@ import '../playback/music_handler.dart';
 import 'option_menu.dart';
 
 void showPlayerEqualizer(BuildContext context, MusicHandler audio) {
-  showModalBottomSheet<void>(
+  showOptionSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

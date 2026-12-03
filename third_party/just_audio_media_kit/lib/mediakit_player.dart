@@ -23,8 +23,16 @@ class MediaKitPlayer extends AudioPlayerPlatform {
   /// Completes when the player is ready
   Future<void> ready() => _readyCompleter.future;
 
-  Future<void> setAudioFilters(String filters) =>
-      setProperty(_player, 'af', filters);
+  String _globalFilters='', _mixFilters='';
+  Future<void> setAudioFilters(String filters) {
+    _globalFilters=filters;
+    return _applyFilters();
+  }
+  Future<void> setMixFilters(String filters) {
+    _mixFilters=filters;
+    return _applyFilters();
+  }
+  Future<void> _applyFilters()=>setProperty(_player,'af',[_globalFilters,_mixFilters].where((s)=>s.isNotEmpty).join(','));
 
   static final _logger = Logger('MediaKitPlayer');
 

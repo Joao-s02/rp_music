@@ -1,5 +1,19 @@
 # Compilar RP Music
 
+## Mixer de la versión 0.7.0
+
+Instala Rust estable y Cargo. En Windows usa el destino x86_64-pc-windows-msvc con las herramientas de C++ de Visual Studio. CMake compila e instala rp_mixer.dll junto al ejecutable.
+
+Para Android instala el NDK indicado en android/app/build.gradle.kts y ejecuta los siguientes comandos antes de compilar con Flutter.
+
+```sh
+cargo install cargo-ndk
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+cargo test --locked --manifest-path native/rp_mixer/Cargo.toml
+```
+
+Gradle genera las bibliotecas para las tres arquitecturas. Cargo.lock fija las versiones. Al cambiarlas revisa assets/licenses/rust-mixer.json. Las fuentes de cada dependencia se pueden descargar en https://crates.io/crates/ usando su nombre y versión.
+
 Desarrollo local0.3.10: Windows usa just_audio_media_kit/libmpv mediante createNativeAudioPlayer; Android conserva su backend. El paquete media_kit_libs_windows_audio descarga una DLL nativa en compilación; incluirla, su plugin y third_party/windows_audio (avisos/licencias) en el ZIP completo. No reutilizar la antigua DLL just_audio_windows_plus_plugin.dll como motor activo. Pruebas/artefactos y límites en [[39 Audio Windows M4A OPUS y YouTube]] y docs/PROBAR-WINDOWS-0.3.10.md.
 
 Guía de desarrollo actual. Versión de app en pubspec.yaml y lib/app/app_version.dart; contrastar ambas antes de empaquetar. [Índice de documentación](README.md).
@@ -99,3 +113,7 @@ La compilación instala las licencias y el informe upstream en `licenses/libmpv`
 Para habilitar preamplificación, balance y limitador en Windows, reconstruye la receta de libmpv con [estos filtros adicionales](../third_party/windows_audio/libmpv-enable-dynamics.patch) aplicados a `builds/windows/ffmpeg.cmake` del código fuente entregado con libmpv. Comprueba la cadena con un archivo estéreo y conserva el código fuente modificado, los scripts, las licencias y el informe de compilación correspondientes.
 
 Define `RP_MUSIC_LIBMPV_DSP_DIR` con la ruta absoluta de la carpeta que contiene `libmpv-2.dll`, `BUILDINFO.txt` y `licenses/`. Define `RP_MUSIC_LIBMPV_DSP_SHA256` con el hash verificado de esa DLL y reconfigura la compilación Windows. El paquete fijado de 0.5.0 admite las bandas gráficas y los filtros paramétricos. Los otros tres controles aparecen solo en la compilación con la DLL extendida.
+
+## Mixer local (desarrollo 0.7.0)
+
+El módulo `native/rp_mixer` requiere Rust estable y Cargo. Para Windows usar el toolchain MSVC x64. Para Android instalar los destinos con `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android` y el subcomando con `cargo install cargo-ndk`. Gradle utiliza el NDK configurado en el proyecto. CMake y Gradle compilan e incluyen el módulo automáticamente. La primera compilación descarga las dependencias de Cargo. Las pruebas del detector se ejecutan con `cargo test --manifest-path native/rp_mixer/Cargo.toml`.

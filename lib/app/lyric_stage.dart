@@ -100,6 +100,8 @@ class LyricPhrase extends StatefulWidget {
     required this.position,
     required this.active,
     this.blurInactive = false,
+    this.motion = 'Original RP',
+    this.end,
     this.size = 34,
     this.animate = true,
     this.readPlayingPosition,
@@ -107,6 +109,8 @@ class LyricPhrase extends StatefulWidget {
   final LyricLine line;
   final Duration position;
   final bool active;
+  final String motion;
+  final Duration? end;
   final bool blurInactive;
   final double size;
   final bool animate;
@@ -142,13 +146,18 @@ class _LyricPhraseState extends State<LyricPhrase>
     _updateTicker();
   }
 
+  Duration get _tickerEnd => widget.motion == 'Karaoke'
+      ? widget.end ?? widget.line.time + const Duration(seconds: 4)
+      : (widget.line.words.lastOrNull?.time ?? Duration.zero) + wordFade;
+
   void _updateTicker() {
     final words = widget.line.words;
+    final karaoke = widget.motion == 'Karaoke';
     if (!_animate ||
         !widget.active ||
-        words.isEmpty ||
+        (!karaoke && words.isEmpty) ||
         widget.readPlayingPosition == null ||
-        widget.position >= words.last.time + wordFade) {
+        widget.position >= _tickerEnd) {
       _ticker?.stop();
       return;
     }
@@ -161,7 +170,7 @@ class _LyricPhraseState extends State<LyricPhrase>
       if (position != (_framePosition ?? widget.position)) {
         setState(() => _framePosition = position);
       }
-      if (position >= widget.line.words.last.time + wordFade) _ticker?.stop();
+      if (position >= _tickerEnd) _ticker?.stop();
     });
     if (!ticker.isActive) ticker.start();
   }
@@ -223,9 +232,66 @@ class _LyricPhraseState extends State<LyricPhrase>
                 ]
               : null,
         );
-        final blur = widget.blurInactive ? 1.2 * (1 - emphasis) : 0.0;
+        if (widget.motion == 'Karaoke') {
+          final segments = line.words;
+          final end = widget.end ?? line.time + const Duration(seconds: 4);
+          double fraction(Duration start, Duration stop) =>
+              ((position - start).inMicroseconds /
+                      math.max(1, (stop - start).inMicroseconds))
+                  .clamp(0.0, 1.0);
+          Widget sweep(String text, double progress) => ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (rect) => LinearGradient(
+              colors: [colors.primary, dimmed],
+              stops: [progress, progress],
+            ).createShader(rect),
+            child: Text(text, style: style, textAlign: textAlign),
+          );
+          if (segments.isEmpty) {
+            return sweep(
+              line.text,
+              widget.active ? fraction(line.time, end) : 0,
+            );
+          }
+          return Text.rich(
+            TextSpan(
+              style: style,
+              children: [
+                TextSpan(
+                  text: line.leadingText,
+                  style: TextStyle(color: dimmed),
+                ),
+                for (final (index, word) in segments.indexed)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.baseline,
+                    baseline: TextBaseline.alphabetic,
+                    child: sweep(
+                      word.text,
+                      widget.active
+                          ? fraction(
+                              word.time,
+                              segments.elementAtOrNull(index + 1)?.time ?? end,
+                            )
+                          : 0,
+                    ),
+                  ),
+              ],
+            ),
+            textAlign: textAlign,
+          );
+        }
+        final focus = widget.motion == 'Enfoque suave';
+        final blur = focus
+            ? 2.4 * (1 - emphasis)
+            : widget.blurInactive
+            ? 1.2 * (1 - emphasis)
+            : 0.0;
         return Transform.scale(
-          scale: .96 + .04 * emphasis,
+          scale: focus
+              ? 1
+              : widget.motion == 'Pulso'
+              ? 1 + (widget.active ? .055 * math.sin(math.pi * emphasis) : 0)
+              : .96 + .04 * emphasis,
           alignment: alignment,
           child: ImageFiltered(
             enabled: blur > 0,

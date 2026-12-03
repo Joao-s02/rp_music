@@ -1,3 +1,7 @@
+import 'mix_editor.dart';
+import 'option_menu.dart';
+import '../themes/theme_library.dart';
+
 import 'package:audio_service/audio_service.dart' show AudioServiceRepeatMode;
 import 'package:flutter/material.dart';
 
@@ -36,7 +40,7 @@ Future<void> showPlaybackQueue(
     );
     return;
   }
-  await showModalBottomSheet<void>(
+  await showOptionSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -45,6 +49,10 @@ Future<void> showPlaybackQueue(
         height: MediaQuery.sizeOf(context).height * .72,
         child: ScaffoldMessenger(
           child: Scaffold(
+            backgroundColor:
+                Theme.of(context).extension<MusicAppearance>()?.isGlass == true
+                ? Colors.transparent
+                : null,
             body: PlaybackQueue(
               audio: audio,
               library: library,
@@ -64,6 +72,14 @@ Future<T?> showTrackContextMenu<T>(
   Offset position,
   List<PopupMenuEntry<T>> items,
 ) {
+  if (Theme.of(context).extension<MusicAppearance>()?.isGlass == true) {
+    return showOptionSheet<T>(
+      context: context,
+      builder: (sheet) => SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: items),
+      ),
+    );
+  }
   final overlay =
       Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
   final point = overlay.globalToLocal(position);
@@ -186,6 +202,20 @@ class _PlaybackQueueState extends State<PlaybackQueue> {
           children: [
             ListTile(
               title: const Text('Cola en curso'),
+              trailing: current == null || start >= audio.tracks.length
+                  ? null
+                  : OutlinedButton.icon(
+                      icon: const Icon(Icons.tune),
+                      label: const Text('Editar mezcla'),
+                      onPressed: () => openMixEditor(
+                        context,
+                        audio,
+                        audio.tracks,
+                        audio.index,
+                        library: library,
+                        playlist: audio.activeMixList,
+                      ),
+                    ),
               subtitle: audio.shuffle ? const Text('Aleatorio activado') : null,
             ),
             Padding(

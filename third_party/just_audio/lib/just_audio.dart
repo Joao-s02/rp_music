@@ -114,6 +114,8 @@ class AudioPlayer {
   StreamSubscription<void>? _errorsResetSubscription;
 
   String? _id;
+  /// Identifier of the current native playback instance.
+  String? get nativePlayerId => _id;
   final _proxy = _ProxyHttpServer();
   // ignore: deprecated_member_use_from_same_package
   final ConcatenatingAudioSource _playlist;

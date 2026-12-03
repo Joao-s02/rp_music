@@ -417,6 +417,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                       : () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => LyricsView(
+                              motion: library.lyricStyle,
                               audio: audio,
                               controller: library.lyrics,
                               loadCover: library.thumbnailFor,

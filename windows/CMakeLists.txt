@@ -121,3 +121,13 @@ install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
 install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   CONFIGURATIONS Profile;Release
   COMPONENT Runtime)
+
+# Compile the local beat analyzer alongside the player.
+set(MIXER_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/../native/rp_mixer/Cargo.toml")
+set(MIXER_TARGET "${CMAKE_CURRENT_BINARY_DIR}/rp_mixer")
+add_custom_command(OUTPUT "${MIXER_TARGET}/release/rp_mixer.dll"
+  COMMAND cargo build --release --manifest-path "${MIXER_MANIFEST}" --target-dir "${MIXER_TARGET}"
+  DEPENDS "${MIXER_MANIFEST}" "${CMAKE_CURRENT_SOURCE_DIR}/../native/rp_mixer/src/lib.rs" VERBATIM)
+add_custom_target(rp_mixer ALL DEPENDS "${MIXER_TARGET}/release/rp_mixer.dll")
+add_dependencies(${BINARY_NAME} rp_mixer)
+install(FILES "${MIXER_TARGET}/release/rp_mixer.dll" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)

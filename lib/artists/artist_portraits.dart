@@ -47,15 +47,45 @@ class ArtistPortraits {
 
   Future<ArtistPortrait?> photo(String name, {String? trackTitle}) {
     final id = key(name);
-    final lookup = '$id-${key(trackTitle ?? '')}';
-    final ready = _ready[lookup];
+    final ready = _ready[id];
     if (ready != null) return Future.value(ready);
     return _inFlight.putIfAbsent(
-      lookup,
-      () => _load(name, lookup, trackTitle).whenComplete(() {
-        _inFlight.remove(lookup);
+      id,
+      () => _load(name, id, trackTitle).whenComplete(() {
+        _inFlight.remove(id);
       }),
     );
+  }
+
+  Future<ArtistPortrait?> cachedPhoto(String name) async {
+    final id = key(name);
+    final ready = _ready[id];
+    if (ready != null) return ready;
+    final file = File('${directory.path}/$id.jpg');
+    final metadata = File('${directory.path}/$id.json');
+    if (await file.exists()) {
+      try {
+        final data = jsonDecode(await metadata.readAsString()) as Map;
+        if (data['provider'] == 'artist-profile-v4') {
+          return _remember(id, ArtistPortrait(file, data['credit'] as String));
+        }
+      } catch (_) {
+        /* Unverified legacy images are re-resolved, not displayed. */
+      }
+    }
+    // Previously a verified portrait was stored once per artist and track hint.
+    final legacy = await _legacyFiles();
+    for (final old in legacy[id] ?? const <File>[]) {
+      try {
+        final info = jsonDecode(await old.readAsString()) as Map;
+        if (info['provider'] != 'artist-profile-v4') continue;
+        final image = File(old.path.replaceFirst(RegExp(r'\.json$'), '.jpg'));
+        if (await image.exists()) {
+          return _remember(id, ArtistPortrait(image, info['credit'] as String));
+        }
+      } catch (_) {}
+    }
+    return null;
   }
 
   Future<ArtistPortrait?> _load(
@@ -66,19 +96,10 @@ class ArtistPortraits {
     if (_closed || name.trim().isEmpty || name == 'Artista desconocido') {
       return null;
     }
+    final found = await cachedPhoto(name);
+    if (found != null) return found;
     final file = File('${directory.path}/$id.jpg');
     final metadata = File('${directory.path}/$id.json');
-    if (await file.exists()) {
-      try {
-        final data = jsonDecode(await metadata.readAsString()) as Map;
-        if (data['provider'] == 'artist-profile-v4' &&
-            data['trackHint'] == (trackTitle ?? '')) {
-          return _remember(id, ArtistPortrait(file, data['credit'] as String));
-        }
-      } catch (_) {
-        /* Unverified legacy images are re-resolved, not displayed. */
-      }
-    }
     final miss = File('${directory.path}/$id.v4.miss.json');
     try {
       final data = jsonDecode(await miss.readAsString()) as Map;
@@ -177,6 +198,21 @@ class ArtistPortraits {
     return result.future;
   }
 
+  Future<Map<String, List<File>>>? _legacyIndex;
+  Future<Map<String, List<File>>> _legacyFiles() => _legacyIndex ??= () async {
+    final index = <String, List<File>>{};
+    try {
+      await for (final file in directory.list()) {
+        if (file is! File) continue;
+        final match = RegExp(r'^([0-9a-f]{64})-[0-9a-f]{64}\.json$')
+            .firstMatch(file.uri.pathSegments.last);
+        if (match != null) (index[match.group(1)!] ??= []).add(file);
+      }
+    } on FileSystemException {
+      /* The cache is created on first download. */
+    }
+    return index;
+  }();
   ArtistPortrait _remember(String id, ArtistPortrait image) {
     _ready[id] = image;
     while (_ready.length > 128) {
@@ -519,7 +555,9 @@ class ArtistPhoto extends StatefulWidget {
     required this.artist,
     required this.portraits,
     this.trackTitle,
+    this.cachedOnly = false,
   });
+  final bool cachedOnly;
   final String? trackTitle;
   final String artist;
   final ArtistPortraits portraits;
@@ -529,21 +567,17 @@ class ArtistPhoto extends StatefulWidget {
 }
 
 class _ArtistPhotoState extends State<ArtistPhoto> {
-  late Future<ArtistPortrait?> photo = widget.portraits.photo(
-    widget.artist,
-    trackTitle: widget.trackTitle,
-  );
-
+  Future<ArtistPortrait?> _read() => widget.cachedOnly
+      ? widget.portraits.cachedPhoto(widget.artist)
+      : widget.portraits.photo(widget.artist, trackTitle: widget.trackTitle);
+  late Future<ArtistPortrait?> photo = _read();
   @override
   void didUpdateWidget(ArtistPhoto oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.artist != widget.artist ||
-        oldWidget.trackTitle != widget.trackTitle ||
+        oldWidget.cachedOnly != widget.cachedOnly ||
         oldWidget.portraits != widget.portraits) {
-      photo = widget.portraits.photo(
-        widget.artist,
-        trackTitle: widget.trackTitle,
-      );
+      photo = _read();
     }
   }
 
@@ -552,7 +586,7 @@ class _ArtistPhotoState extends State<ArtistPhoto> {
     width: 48,
     height: 48,
     child: FutureBuilder(
-      key: ValueKey('${widget.artist}:${widget.trackTitle}'),
+      key: ValueKey(widget.artist),
       future: photo,
       builder: (context, snapshot) {
         final portrait = snapshot.data;

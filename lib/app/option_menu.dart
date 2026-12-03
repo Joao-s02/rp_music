@@ -6,12 +6,16 @@ Future<T?> showOptionSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool showDragHandle = true,
+  bool isScrollControlled = false,
+  BoxConstraints? constraints,
   double scrollControlDisabledMaxHeightRatio = 9 / 16,
 }) {
   final glass = Theme.of(context).extension<MusicAppearance>()?.isGlass == true;
   return showModalBottomSheet<T>(
     context: context,
     showDragHandle: showDragHandle && !glass,
+    isScrollControlled: isScrollControlled,
+    constraints: constraints,
     scrollControlDisabledMaxHeightRatio: scrollControlDisabledMaxHeightRatio,
     backgroundColor: glass ? Colors.transparent : null,
     elevation: glass ? 0 : null,
@@ -148,10 +152,7 @@ class OptionMenuRow extends StatelessWidget {
     return Opacity(
       opacity: enabled ? 1 : .45,
       child: Ink(
-        padding: EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: glass ? 15 : 8,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: glass ? 15 : 8),
         decoration: ShapeDecoration(
           color: selected
               ? colors.primaryContainer

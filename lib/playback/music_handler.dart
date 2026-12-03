@@ -1,3 +1,6 @@
+import '../domain/mix_tone.dart';
+import '../domain/mix_pattern.dart';
+import '../data/music_files.dart';
 import 'listening_stats.dart';
 
 import 'dart:async';
@@ -201,6 +204,129 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   bool _nativeQueueDirty = false;
   int crossfadeSeconds = 0;
   int crossfadeLength = 5;
+  bool mixerEnabled = false;
+  String? activeMixList;
+  bool? _listMix;
+  bool get mixActive => _listMix ?? mixerEnabled;
+  int get _effectiveFade => _listMix == null
+      ? crossfadeSeconds
+      : _listMix!
+      ? crossfadeLength
+      : 0;
+  void setListMix(String name, bool enabled) {
+    if (activeMixList != name) return;
+    _cancelCrossfade();
+    _listMix = enabled;
+    _refreshCrossfadeTimer();
+    unawaited(saveSession());
+  }
+
+  final _styles = <(String, String), MixStyle>{};
+  MixStyle? styleFor(Track a, Track b) => _styles[(a.id, b.id)];
+  final _patterns = <(String, String), MixPattern>{};
+  MixPattern? patternFor(Track a, Track b) => _patterns[(a.id, b.id)];
+  final _cues = <(String, String), ({int start, int entry})>{};
+  ({int start, int entry})? cuesFor(Track a, Track b) => _cues[(a.id, b.id)];
+  Future<void> resetTransition(Track a, Track b) async {
+    _transitions.remove((a.id, b.id));
+    _cues.remove((a.id, b.id));
+    _patterns.remove((a.id, b.id));
+    _styles.remove((a.id, b.id));
+    await _savePlaybackSettings();
+  }
+
+  final _transitions = <(String, String), ({int seconds, bool equalPower})>{};
+  ({int seconds, bool equalPower}) transitionFor(Track from, Track to) =>
+      _transitions[(from.id, to.id)] ??
+      (seconds: crossfadeLength, equalPower: true);
+
+  Future<void> configureTransition(
+    Track from,
+    Track to,
+    int seconds,
+    bool equalPower, {
+    int? startMs,
+    int entryMs = 0,
+    MixPattern? pattern,
+    MixStyle? style,
+    bool enableGlobal = true,
+  }) async {
+    if (style != null) {
+      _styles[(from.id, to.id)] = style;
+    } else {
+      _styles.remove((from.id, to.id));
+    }
+    if (pattern == null) {
+      _patterns.remove((from.id, to.id));
+    } else {
+      _patterns[(from.id, to.id)] = pattern;
+    }
+    if (startMs != null) {
+      _cues[(from.id, to.id)] = (
+        start: max(0, startMs),
+        entry: max(0, entryMs),
+      );
+    }
+    _transitions[(from.id, to.id)] = (
+      seconds: seconds.clamp(1, 12),
+      equalPower: equalPower,
+    );
+    if (enableGlobal) {
+      await setMixer(true);
+    } else {
+      await _savePlaybackSettings();
+    }
+  }
+
+  final _grids = <(String, int), int>{};
+  final _pendingGrids = <(String, int)>{};
+  void _analyzeGrid(Track track) {
+    final key = (track.id, track.modifiedMs);
+    if (_grids.containsKey(key) ||
+        _pendingGrids.length >= 2 ||
+        !_pendingGrids.add(key)) {
+      return;
+    }
+    unawaited(() async {
+      var grid = 0;
+      try {
+        grid = await MusicFiles().beatGrid(track.id) ?? 0;
+      } catch (error) {
+        recordEvent('Análisis de ritmo no disponible: ${error.runtimeType}');
+      } finally {
+        if (_grids.length >= 256) _grids.remove(_grids.keys.first);
+        _grids[key] = grid;
+        _pendingGrids.remove(key);
+      }
+    }());
+  }
+
+  Duration _mixLength(Duration duration, Duration requested) {
+    if (!mixActive) return requested;
+    final a = tracks[index], b = tracks[index + 1];
+    requested = Duration(seconds: transitionFor(a, b).seconds);
+    _analyzeGrid(a);
+    _analyzeGrid(b);
+    final first = _grids[(a.id, a.modifiedMs)] ?? 0,
+        next = _grids[(b.id, b.modifiedMs)] ?? 0;
+    final beat = first >> 16, nextBeat = next >> 16;
+    if (beat == 0 || nextBeat == 0 || (beat - nextBeat).abs() > beat * .04) {
+      return requested;
+    }
+    final start = duration.inMilliseconds - requested.inMilliseconds;
+    final delay = ((first & 65535) - (next & 65535) - start) % beat;
+    return Duration(milliseconds: requested.inMilliseconds - delay);
+  }
+
+  Future<void> setMixer(bool value) async {
+    mixerEnabled = value;
+    if (value) {
+      await setCrossfade(enabled: true);
+    } else {
+      await _savePlaybackSettings();
+    }
+  }
+
   bool manualCrossfade = false;
   Timer? _crossfadeTimer;
   AudioPlayer? _incoming;
@@ -287,11 +413,61 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     if (equalizerEnabled) await _refreshEqualizer();
     final length = settings?['crossfadeLength'];
     crossfadeLength = length is int ? length.clamp(1, 12) : 5;
+    mixerEnabled = settings?['mixerEnabled'] == true;
+    if (settings?['mixCues'] case final List cues) {
+      for (final cue in cues) {
+        if (cue case [
+          final String a,
+          final String b,
+          final int start,
+          final int entry,
+        ]) {
+          _cues[(a, b)] = (start: max(0, start), entry: max(0, entry));
+        }
+      }
+    }
+    if (settings?['mixPatterns'] case final List patterns) {
+      for (final record in patterns) {
+        if (record case [
+          final String a,
+          final String b,
+          final out,
+          final inc,
+        ]) {
+          final pattern = MixPattern.decode(out, inc);
+          if (pattern != null) _patterns[(a, b)] = pattern;
+        }
+      }
+    }
+    if (settings?['mixStyles'] case final List styles) {
+      for (final row in styles) {
+        if (row case [final String a, final String b, final Map style]) {
+          _styles[(a, b)] = MixStyle.read(style);
+        }
+      }
+    }
+    final transitions = settings?['transitions'];
+    if (transitions is List) {
+      for (final record in transitions) {
+        if (record case [
+          final String from,
+          final String to,
+          final int seconds,
+          final bool power,
+        ]) {
+          _transitions[(from, to)] = (
+            seconds: seconds.clamp(1, 12),
+            equalPower: power,
+          );
+        }
+      }
+    }
     manualCrossfade = settings?['manualCrossfade'] == true;
     if (!_shuttingDown) _setCrossfade(settings?['crossfadeEnabled'] == true);
   }
 
   Future<void> setCrossfade({required bool enabled, int? seconds}) async {
+    if (!enabled) mixerEnabled = false;
     if (seconds != null) crossfadeLength = seconds.clamp(1, 12);
     _setCrossfade(enabled);
     _refreshNativeQueue();
@@ -349,6 +525,27 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     try {
       await _playbackSettings?.save({
         'crossfadeEnabled': crossfadeSeconds > 0,
+        'mixerEnabled': mixerEnabled,
+        'mixPatterns': [
+          for (final e in _patterns.entries)
+            [e.key.$1, e.key.$2, e.value.outgoing, e.value.incoming],
+        ],
+        'mixStyles': [
+          for (final e in _styles.entries) [e.key.$1, e.key.$2, e.value.json],
+        ],
+        'mixCues': [
+          for (final e in _cues.entries)
+            [e.key.$1, e.key.$2, e.value.start, e.value.entry],
+        ],
+        'transitions': [
+          for (final entry in _transitions.entries)
+            [
+              entry.key.$1,
+              entry.key.$2,
+              entry.value.seconds,
+              entry.value.equalPower,
+            ],
+        ],
         'manualCrossfade': manualCrossfade,
         'gapless': gapless,
         'equalizerEnabled': equalizerEnabled,
@@ -380,7 +577,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void _refreshCrossfadeTimer() {
-    if ((crossfadeSeconds > 0 || _outgoing != null) &&
+    if ((_effectiveFade > 0 || _outgoing != null) &&
         player.playing &&
         !_shuttingDown) {
       _crossfadeTimer ??= Timer.periodic(
@@ -391,6 +588,14 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       _crossfadeTimer?.cancel();
       _crossfadeTimer = null;
     }
+  }
+
+  void _tone(AudioPlayer target, MixTone tone, double fraction) {
+    unawaited(
+      applyMixTone(target, tone, fraction).catchError((Object error) {
+        recordEvent('Filtro de mezcla: ${error.runtimeType}');
+      }),
+    );
   }
 
   void _cancelCrossfade() {
@@ -405,6 +610,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     }
     final incoming = _incoming;
     if (incoming == null) return;
+    _tone(player, const MixTone(), 0);
     _incoming = null;
     _incomingEntry = null;
     _incomingReady = false;
@@ -424,7 +630,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   bool get _canCrossfade =>
       !_shuttingDown &&
       !_loading &&
-      crossfadeSeconds > 0 &&
+      _effectiveFade > 0 &&
       !repeat &&
       _playIntent &&
       player.playing &&
@@ -456,16 +662,30 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       return;
     }
     final nextEntry = _entries[index + 1];
-    final remaining = duration - player.position;
-    final fade = Duration(seconds: crossfadeSeconds);
+    final cue = mixActive ? cuesFor(tracks[index], tracks[index + 1]) : null;
+    final seconds = transitionFor(tracks[index], tracks[index + 1]).seconds;
+    final durationMs = mixActive
+        ? styleFor(tracks[index], tracks[index + 1])?.durationMs ?? 0
+        : 0;
+    final fadeMs = durationMs > 0 ? durationMs : seconds * 1000;
+    final stopMs = cue == null
+        ? duration.inMilliseconds
+        : min(duration.inMilliseconds, cue.start + fadeMs);
+    final remaining = Duration(milliseconds: stopMs) - player.position;
+    final fade = _activeFadeLength > Duration.zero
+        ? _activeFadeLength
+        : cue != null
+        ? Duration(milliseconds: fadeMs)
+        : _mixLength(duration, Duration(seconds: crossfadeSeconds));
     // Leave short tracks intact and avoid overlapping most of either track.
-    if (duration <= fade * 2 || remaining > fade + const Duration(seconds: 4)) {
+    if ((cue == null && duration <= fade * 2) ||
+        remaining > fade + const Duration(seconds: 4)) {
       _cancelCrossfade();
       return;
     }
     if (_incomingEntry != nextEntry) _cancelCrossfade();
     if (_failedCrossfadeEntry == nextEntry) return;
-    if (_incoming == null && remaining > Duration.zero) {
+    if (_incoming == null && (cue != null || remaining > Duration.zero)) {
       unawaited(_prepareCrossfade(nextEntry, tracks[index + 1], fade));
       return;
     }
@@ -485,6 +705,13 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     if (incoming.processingState != ProcessingState.ready) {
       _fadeProgress = 0;
       _updateFadeVolumes();
+      return;
+    }
+    if (cue != null &&
+        remaining <= Duration.zero &&
+        incoming.playing &&
+        incoming.position > Duration.zero) {
+      _finishCrossfade();
       return;
     }
     if (_activeFadeLength == Duration.zero) {
@@ -511,10 +738,39 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       _setPlayerVolume(player, _appVolume * _currentGain * _fadeProgress);
       return;
     }
-    _setPlayerVolume(player, _appVolume * _currentGain * (1 - _fadeProgress));
+    final power =
+        mixActive &&
+        index >= 0 &&
+        index + 1 < tracks.length &&
+        transitionFor(tracks[index], tracks[index + 1]).equalPower;
+    final pattern = mixActive && index >= 0 && index + 1 < tracks.length
+        ? patternFor(tracks[index], tracks[index + 1])
+        : null;
+    final style = mixActive && index >= 0 && index + 1 < tracks.length
+        ? styleFor(tracks[index], tracks[index + 1])
+        : null;
+    final fadeOut = mixGain(
+      false,
+      _fadeProgress,
+      power,
+      pattern,
+      style?.outShape ?? 1,
+    );
+    final fadeIn = mixGain(
+      true,
+      _fadeProgress,
+      power,
+      pattern,
+      style?.inShape ?? 1,
+    );
+    _setPlayerVolume(player, _appVolume * _currentGain * fadeOut);
     final incoming = _incoming;
     if (incoming != null) {
-      _setPlayerVolume(incoming, _appVolume * _incomingGain * _fadeProgress);
+      if (style != null) {
+        _tone(player, style.outgoing, _fadeProgress);
+        _tone(incoming, style.incoming, 1 - _fadeProgress);
+      }
+      _setPlayerVolume(incoming, _appVolume * _incomingGain * fadeIn);
     }
   }
 
@@ -541,7 +797,22 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
           : incoming.setAudioSource(source);
       final duration = await load.timeout(const Duration(seconds: 10));
       if (!identical(_incoming, incoming)) return null;
-      if (entry == null || (duration != null && duration > fade * 2)) {
+      final cue = entry != null && mixActive && index >= 0
+          ? cuesFor(tracks[index], track)
+          : null;
+      if (entry == null ||
+          (duration != null && (cue != null || duration > fade * 2))) {
+        if (cue != null && duration != null) {
+          await incoming.seek(
+            Duration(
+              milliseconds: cue.entry.clamp(
+                0,
+                max(0, duration.inMilliseconds - fade.inMilliseconds),
+              ),
+            ),
+          );
+          if (_incoming != incoming) return null;
+        }
         await _applyAndroidEqualizer(
           incoming,
           equalizerEnabled,
@@ -580,6 +851,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       return false;
     }
     final outgoing = player;
+    _tone(incoming, const MixTone(), 0);
     _incoming = null;
     _incomingEntry = null;
     _incomingReady = false;
@@ -1253,9 +1525,15 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     bool preserveQueue = false,
     bool continueOnError = false,
     bool? shuffleSelection,
+    String? mixList,
+    bool? listMixEnabled,
   }) {
     if (_shuttingDown) return Future.value();
     if (selected < 0 || selected >= source.length) return Future.value();
+    if (mixList != null || (!preserveQueue && !identical(source, tracks))) {
+      activeMixList = mixList;
+      _listMix = listMixEnabled;
+    }
     final manualFade =
         autoplay &&
         initialPosition == Duration.zero &&
@@ -1621,6 +1899,8 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     }
     final snapshot = <String, dynamic>{
       'schema': 1,
+      'mixList': activeMixList,
+      'listMix': _listMix,
       'ids': tracks.map((t) => t.id).toList(),
       'current': index < 0 ? null : tracks[index].id,
       'currentEntry': index < 0 ? null : _entries[index],
@@ -1668,6 +1948,8 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
           ? availableEntries.keys.toList().indexOf(currentEntry)
           : restored.indexWhere((t) => t.id == saved['current']);
       if (restored.isEmpty) return;
+      activeMixList = saved['mixList'] as String?;
+      _listMix = saved['listMix'] as bool?;
       _shuffle = saved['shuffle'] as bool? ?? false;
       final legacyQueue = saved.containsKey('queueEnded');
       final mode = AudioServiceRepeatMode.values.firstWhere(

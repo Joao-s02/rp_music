@@ -57,3 +57,5 @@ app.*.map.json
 # Notas locales y salidas generadas de Android
 /boveda/
 /android/build/
+
+/native/rp_mixer/target/

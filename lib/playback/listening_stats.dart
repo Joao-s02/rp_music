@@ -186,6 +186,16 @@ class ListeningStats extends ChangeNotifier {
     );
   }
 
+  List<DateTime> get rewindDays {
+    final start = DateTime.utc(2026, 12);
+    return {..._days.keys, ..._dailyTracks.keys, ..._playbackMs.keys}
+        .map(_parseDay)
+        .whereType<DateTime>()
+        .where((day) => !day.isBefore(start))
+        .toList()
+      ..sort();
+  }
+
   int countOn(DateTime day) => _days[_dayKey(day)] ?? 0;
 
   List<({String label, int count})> get monthlyActivity {

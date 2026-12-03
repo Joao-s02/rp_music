@@ -13,6 +13,10 @@ import 'package:universal_platform/universal_platform.dart';
 class JustAudioMediaKit extends JustAudioPlatform {
   JustAudioMediaKit();
 
+  static Future<void> setMixFilters(String id,String filters) async {
+    final adapter=JustAudioPlatform.instance;
+    if(adapter is JustAudioMediaKit) await adapter._players[id]?.setMixFilters(filters);
+  }
   static String _audioFilters = '';
 
   /// Applies the app's audio filter chain to active and future players.

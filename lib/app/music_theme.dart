@@ -14,7 +14,7 @@ const musicAccentOptions = {
   0xffac986f: 'Arena',
 };
 
-Future<Color?> artworkAccent(Uint8List bytes) async {
+Future<List<Color>> artworkPalette(Uint8List bytes) async {
   final codec = await ui.instantiateImageCodec(
     bytes,
     targetWidth: 32,
@@ -26,40 +26,31 @@ Future<Color?> artworkAccent(Uint8List bytes) async {
       final data = await frame.image.toByteData(
         format: ui.ImageByteFormat.rawStraightRgba,
       );
-      if (data == null) return null;
-      final counts = <int, double>{};
+      if (data == null) return [];
+      final buckets = <int, List<int>>{};
       for (var i = 0; i < data.lengthInBytes; i += 4) {
-        if (data.getUint8(i + 3) < 160) continue;
-        final red = data.getUint8(i) >> 5;
-        final green = data.getUint8(i + 1) >> 5;
-        final blue = data.getUint8(i + 2) >> 5;
-        final color = Color.fromARGB(
-          255,
-          red * 32 + 16,
-          green * 32 + 16,
-          blue * 32 + 16,
-        );
-        final hsl = HSLColor.fromColor(color);
-        if (hsl.saturation < .16 ||
-            hsl.lightness < .16 ||
-            hsl.lightness > .88) {
-          continue;
-        }
-        final key = color.toARGB32();
-        counts.update(
-          key,
-          (score) => score + hsl.saturation,
-          ifAbsent: () => hsl.saturation,
-        );
+        if (data.getUint8(i + 3) < 128) continue;
+        final r = data.getUint8(i);
+        final g = data.getUint8(i + 1);
+        final b = data.getUint8(i + 2);
+        final key = (r >> 5) << 6 | (g >> 5) << 3 | (b >> 5);
+        final bucket = buckets.putIfAbsent(key, () => [0, 0, 0, 0]);
+        bucket[0]++;
+        bucket[1] += r;
+        bucket[2] += g;
+        bucket[3] += b;
       }
-      if (counts.isEmpty) return null;
-      final color = Color(
-        counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key,
-      );
-      return HSLColor.fromColor(color)
-          .withSaturation(.36)
-          .withLightness(.53)
-          .toColor();
+      final ranked = buckets.values.toList()
+        ..sort((a, b) => b[0].compareTo(a[0]));
+      return [
+        for (final group in ranked.take(3))
+          Color.fromARGB(
+            255,
+            group[1] ~/ group[0],
+            group[2] ~/ group[0],
+            group[3] ~/ group[0],
+          ),
+      ];
     } finally {
       frame.image.dispose();
     }
@@ -68,11 +59,15 @@ Future<Color?> artworkAccent(Uint8List bytes) async {
   }
 }
 
+Future<Color?> artworkAccent(Uint8List bytes) async =>
+    (await artworkPalette(bytes)).firstOrNull;
+
 ThemeData musicTheme(
   Brightness brightness,
   int? accent, {
   MusicAppearance? appearance,
   bool amoled = false,
+  bool fromArtwork = false,
 }) {
   final dark = brightness == Brightness.dark;
   final pureBlack = dark && amoled;
@@ -112,9 +107,19 @@ ThemeData musicTheme(
     surfaceContainerLowest: palette['surfaceContainerLowest'],
   );
   if (accent != null) {
+    final raw = Color(accent);
+    final surface = appearance?.isGlass == true
+        ? (dark ? Colors.black : Colors.white)
+        : colors.surface;
+    final l = raw.computeLuminance() + .05,
+        bg = surface.computeLuminance() + .05;
+    final contrast = l > bg ? l / bg : bg / l;
+    final primary = fromArtwork && contrast >= 3 ? raw : seeded.primary;
     colors = colors.copyWith(
-      primary: seeded.primary,
-      onPrimary: seeded.onPrimary,
+      primary: primary,
+      onPrimary: primary.computeLuminance() > .179
+          ? Colors.black
+          : Colors.white,
       secondary: seeded.secondary,
       onSecondary: seeded.onSecondary,
     );
@@ -126,6 +131,13 @@ ThemeData musicTheme(
       primary: accent == null
           ? (dark ? const Color(0xff409cff) : const Color(0xff0066cd))
           : colors.primary,
+      surfaceContainerHigh: dark
+          ? const Color(0xff29292e)
+          : const Color(0xfff1f1f5),
+      surfaceContainerHighest: dark
+          ? const Color(0xff35353a)
+          : const Color(0xffe6e6eb),
+      outlineVariant: dark ? const Color(0xff45454c) : const Color(0xffcdcdd3),
       surfaceContainerLow: colors.surface.withValues(alpha: .66),
       surfaceContainer: colors.surface.withValues(alpha: .74),
       surfaceContainerLowest: colors.surface.withValues(alpha: .83),
@@ -149,6 +161,27 @@ ThemeData musicTheme(
   );
   return base.copyWith(
     extensions: [?appearance],
+    bottomSheetTheme: glass
+        ? BottomSheetThemeData(
+            backgroundColor: dark
+                ? const Color(0xff202024)
+                : const Color(0xfffafafa),
+            showDragHandle: true,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+          )
+        : null,
+    dialogTheme: glass
+        ? DialogThemeData(
+            backgroundColor: dark
+                ? const Color(0xff202024)
+                : const Color(0xfffafafa),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+            ),
+          )
+        : null,
     appBarTheme: glass
         ? AppBarThemeData(
             backgroundColor: colors.surface,

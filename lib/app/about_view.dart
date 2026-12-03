@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_version.dart';
+import 'license_documents.dart';
 import 'app_icon.dart';
 import 'settings_section.dart';
 
@@ -23,7 +24,10 @@ class AboutView extends StatelessWidget {
 
   static const _system = MethodChannel('rp_music/system');
 
-  Future<void> _open(BuildContext context, _ProjectLink link) async {
+  static Future<void> openRepository(BuildContext context) =>
+      _open(context, _ProjectLink.source);
+
+  static Future<void> _open(BuildContext context, _ProjectLink link) async {
     try {
       if (Platform.isAndroid) {
         await _system.invokeMethod<void>('openProjectLink', {
@@ -155,32 +159,44 @@ class AboutView extends StatelessWidget {
                                   'Avisos de terceros',
                                   'THIRD_PARTY_NOTICES.md',
                                 ),
+                                if (Platform.isAndroid)
+                                  (
+                                    'Componentes de Android',
+                                    'android/app/src/main/assets/licenses/ANDROID-THIRD-PARTY-NOTICES.md',
+                                  ),
+                                if (Platform.isWindows)
+                                  (
+                                    'Audio de Windows',
+                                    'third_party/windows_audio/NOTICE.md',
+                                  ),
                               ])
                                 ListTile(
-                                  leading: const SettingsIcon(
-                                    Icons.description_outlined,
-                                  ),
                                   title: Text(title),
                                   trailing: const Icon(Icons.chevron_right),
-                                  onTap: () => showDialog<void>(
-                                    context: context,
-                                    builder: (_) => AlertDialog(
-                                      title: Text(title),
-                                      scrollable: true,
-                                      content: FutureBuilder<String>(
-                                        future: rootBundle.loadString(file),
-                                        builder: (_, snapshot) =>
-                                            snapshot.hasError
-                                            ? const Text(
-                                                'No se pudo leer el documento.',
-                                              )
-                                            : SelectableText(
-                                                snapshot.data ?? 'Cargando…',
-                                              ),
+                                  onTap: () => Navigator.of(context).push<void>(
+                                    MaterialPageRoute(
+                                      builder: (_) => LicenseDocument(
+                                        title: title,
+                                        asset: file,
                                       ),
                                     ),
                                   ),
                                 ),
+                              ListTile(
+                                leading: const SettingsIcon(
+                                  Icons.inventory_2_outlined,
+                                ),
+                                title: const Text('Bibliotecas y recursos'),
+                                subtitle: const Text(
+                                  'Licencias por componente',
+                                ),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => showLicensePage(
+                                  context: context,
+                                  applicationName: 'RP Music',
+                                  applicationVersion: appVersion,
+                                ),
+                              ),
                             ],
                           ),
                         ],

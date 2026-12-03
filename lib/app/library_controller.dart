@@ -1,3 +1,6 @@
+import 'music_theme.dart' show artworkPalette;
+
+import 'dart:ui' show Color;
 import 'dart:async';
 
 import 'package:crypto/crypto.dart';
@@ -63,6 +66,23 @@ class LibraryController extends ChangeNotifier {
       sortTracks(source, sort, ascending);
   bool dark = true;
   bool amoled = false;
+  bool glassPalette = false;
+  String lyricStyle = 'Original RP';
+  final _palettes = <(String, int?), Future<List<Color>>>{};
+  Future<List<Color>> coverPalette(String id) {
+    final key = (id, trackById(id)?.modifiedMs);
+    if (_palettes.length >= 32 && !_palettes.containsKey(key)) {
+      _palettes.remove(_palettes.keys.first);
+    }
+    return _palettes.putIfAbsent(key, () async {
+      try {
+        final bytes = await artwork(id);
+        if (bytes != null) return await artworkPalette(bytes);
+      } catch (_) {}
+      return <Color>[];
+    });
+  }
+
   int accentColor = 0;
   AppIcon appIconPreference = AppIcon.automatic;
   AppIcon? _appliedAppIcon;
@@ -272,6 +292,13 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setPlaylistMix(String name, bool enabled) async {
+    if (!playlists.containsKey(name)) return;
+    (playlistMeta[name] ??= {})['mixEnabled'] = enabled;
+    notifyListeners();
+    await persist();
+  }
+
   Future<void> setPlaylistCover(String name, String? path) async {
     if (!playlists.containsKey(name)) return;
     final meta = playlistMeta.putIfAbsent(name, () => {});
@@ -352,6 +379,8 @@ class LibraryController extends ChangeNotifier {
       rotateMixCollage = json['rotateMixCollage'] == true;
       final storedMix = json['dailyMix'];
       dailyMix = storedMix is Map<String, dynamic> ? storedMix : null;
+      glassPalette = json['glassPalette'] == true;
+      lyricStyle = json['lyricStyle'] as String? ?? 'Original RP';
       final storedAccent = json['accentColor'];
       accentColor = storedAccent is int ? storedAccent : 0;
       appIconPreference = AppIcon.fromName(json['appIcon']);
@@ -414,6 +443,8 @@ class LibraryController extends ChangeNotifier {
       'dark': dark,
       'amoled': amoled,
       'accentColor': accentColor,
+      'lyricStyle': lyricStyle,
+      'glassPalette': glassPalette,
       'appIcon': appIconPreference.name,
       'mixCollage': mixCollage,
       'rotateMixCollage': rotateMixCollage,
@@ -915,6 +946,18 @@ class LibraryController extends ChangeNotifier {
   Future<void> saveDailyMix(Map<String, dynamic> snapshot) {
     dailyMix = snapshot;
     return persist();
+  }
+
+  Future<void> setGlassPalette(bool value) async {
+    glassPalette = value;
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setLyricStyle(String value) async {
+    lyricStyle = value;
+    notifyListeners();
+    await persist();
   }
 
   Future<void> setAccentColor(int value) async {

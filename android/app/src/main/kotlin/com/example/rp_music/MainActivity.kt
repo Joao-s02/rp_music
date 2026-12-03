@@ -24,6 +24,12 @@ class MainActivity : AudioServiceActivity() {
     private var deviceAudioRequest: MethodChannel.Result? = null
     private var notificationRequest: MethodChannel.Result? = null
     private val worker = Executors.newSingleThreadExecutor()
+    private var playerCutoutMode: Int? = null
+    private var restoredBars: Int? = null
+    private var restoredBehavior = 0
+    private val mixerInputs = mutableMapOf<Int, android.os.ParcelFileDescriptor>()
+    private val waveWorker = Executors.newSingleThreadExecutor()
+    private val wavePreviewWorker = Executors.newSingleThreadExecutor()
     private val artworkWorker = Executors.newFixedThreadPool(2)
 
 
@@ -37,6 +43,72 @@ class MainActivity : AudioServiceActivity() {
         MethodChannel(engine.dartExecutor.binaryMessenger, "rp_music/updates").setMethodCallHandler(updates::handle)
         MethodChannel(engine.dartExecutor.binaryMessenger, "rp_music/system").setMethodCallHandler { call, result ->
             when (call.method) {
+                "playerImmersive" -> {
+                    val showPlayer = call.arguments == true
+                    if (Build.VERSION.SDK_INT >= 28) {
+                        val params = window.attributes
+                        if (showPlayer && playerCutoutMode == null) {
+                            playerCutoutMode = params.layoutInDisplayCutoutMode
+                            params.layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30)
+                                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                            else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                            window.attributes = params
+                        } else if (!showPlayer) {
+                            playerCutoutMode?.let { params.layoutInDisplayCutoutMode = it; window.attributes = params }
+                            playerCutoutMode = null
+                        }
+                    }
+                    val decor = window.decorView
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        val bars = android.view.WindowInsets.Type.systemBars()
+                        val controller = window.insetsController
+                        if (showPlayer && restoredBars == null) {
+                            val insets = decor.rootWindowInsets
+                            val visible = listOf(android.view.WindowInsets.Type.statusBars(), android.view.WindowInsets.Type.navigationBars())
+                                .filter { insets?.isVisible(it) != false }.fold(0) { mask, type -> mask or type }
+                            restoredBars = visible
+                            restoredBehavior = controller?.systemBarsBehavior ?: 0
+                            controller?.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                            controller?.hide(bars)
+                        } else if (!showPlayer) {
+                            restoredBars?.let { controller?.show(it); controller?.systemBarsBehavior = restoredBehavior }
+                            restoredBars = null
+                        }
+                    } else {
+                        @Suppress("DEPRECATION")
+                        if (showPlayer && restoredBars == null) {
+                            restoredBars = decor.systemUiVisibility
+                            decor.systemUiVisibility = decor.systemUiVisibility or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        } else if (!showPlayer) {
+                            restoredBars?.let { decor.systemUiVisibility = it }
+                            restoredBars = null
+                        }
+                    }
+                    result.success(null)
+                }
+                "shareRewind" -> {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    if (bytes == null) {
+                        result.error("image", "Falta la imagen", null)
+                    } else worker.execute {
+                        try {
+                            val dir = java.io.File(cacheDir, "media_tools/rewind").apply { mkdirs() }
+                            dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86400000 }?.forEach { it.delete() }
+                            val file = java.io.File.createTempFile("RP-Rewind-", ".png", dir)
+                            file.writeBytes(bytes)
+                            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.media_tools", file)
+                            runOnUiThread {
+                                try {
+                                    val send = Intent(Intent.ACTION_SEND).setType("image/png")
+                                        .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    send.clipData = ClipData.newRawUri("RP Rewind", uri)
+                                    startActivity(Intent.createChooser(send, "Compartir RP Rewind"))
+                                    result.success(null)
+                                } catch (e: Exception) { result.error("share", e.message, null) }
+                            }
+                        } catch (e: Exception) { runOnUiThread { result.error("image", e.message, null) } }
+                    }
+                }
                 "openProjectLink" -> {
                     val url = when (call.argument<String>("destination")) {
                         "profile" -> "https://github.com/Joao-s02"
@@ -162,6 +234,28 @@ class MainActivity : AudioServiceActivity() {
         val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "rp_music/library")
         channel.setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "decodeMixerOverview", "decodeMixerWaveform" -> (if (call.hasArgument("startMs")) wavePreviewWorker else waveWorker).execute {
+                        val analysis = runCatching {
+                            val estimator = if (call.method == "decodeMixerOverview") MixerKeyEstimator() else null
+                            val duration = call.argument<Int>("durationMs")!!
+                            val peaks = decodeMixerWaveform(this, call.argument<String>("id")!!, duration,
+                                call.argument<Int>("startMs") ?: 0, call.argument<Int>("endMs") ?: duration, estimator)
+                            if (estimator != null && peaks != null) mapOf("peaks" to peaks, "key" to estimator.result()) else peaks
+                        }.getOrNull()
+                        runOnUiThread { result.success(analysis) }
+                    }
+                    "openMixerInput" -> worker.execute {
+                        try {
+                            val uri = Uri.parse(call.argument<String>("id").orEmpty())
+                            require(uri.scheme == "content")
+                            val input = requireNotNull(contentResolver.openFileDescriptor(uri, "r"))
+                            runOnUiThread { mixerInputs[input.fd] = input; result.success(input.fd) }
+                        } catch (e: Exception) { runOnUiThread { result.error("mixer_input", e.message, null) } }
+                    }
+                    "closeMixerInput" -> {
+                        mixerInputs.remove(call.argument<Int>("fd"))?.close()
+                        result.success(null)
+                    }
                     "lyricsFile" -> worker.execute {
                         var temporary: java.io.File? = null
                         try {
@@ -316,6 +410,10 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun onDestroy() {
+        mixerInputs.values.forEach { runCatching { it.close() } }
+        mixerInputs.clear()
+        wavePreviewWorker.shutdown()
+        waveWorker.shutdown()
         artworkWorker.shutdown()
         super.onDestroy()
     }

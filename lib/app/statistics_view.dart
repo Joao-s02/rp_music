@@ -1,3 +1,5 @@
+import 'rewind_view.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -218,8 +220,9 @@ class _StatisticsViewState extends State<StatisticsView> {
               ],
             ),
             _ListeningHabits(data: data, days: days),
+            RewindHistory(stats: data, library: library, now: now),
             SettingsSection(
-              title: 'Top 10 de canciones',
+              title: 'Top 5 de canciones',
               children: [
                 if (days != null && total > rankedTotal)
                   const ListTile(
@@ -234,7 +237,7 @@ class _StatisticsViewState extends State<StatisticsView> {
                       'Una canción cuenta al escuchar más de 30 segundos.',
                     ),
                   ),
-                for (final (rank, item) in tracks.take(10).indexed)
+                for (final (rank, item) in tracks.take(5).indexed)
                   ListTile(
                     leading: _RankImage(
                       rank: rank + 1,
@@ -260,13 +263,13 @@ class _StatisticsViewState extends State<StatisticsView> {
               ],
             ),
             SettingsSection(
-              title: 'Top 10 de artistas',
+              title: 'Top 5 de artistas',
               children: [
                 if (topArtists.isEmpty)
                   const ListTile(
                     title: Text('Todavía no hay artistas en este periodo.'),
                   ),
-                for (final (rank, artist) in topArtists.take(10).indexed)
+                for (final (rank, artist) in topArtists.take(5).indexed)
                   ListTile(
                     leading: _RankImage(
                       rank: rank + 1,

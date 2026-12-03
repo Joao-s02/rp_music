@@ -1,5 +1,13 @@
 # Guía de uso
 
+## Actualizar y usar el mixer
+
+En Android instala el APK sobre la versión anterior para conservar tus datos. En Windows cierra RP, extrae la carpeta completa y ejecuta rp_music.exe. Puedes respaldar tus estadísticas desde Ajustes.
+
+Abre la cola y toca el control de mezcla entre pistas. Elige un preajuste, arrastra las ondas y usa la escucha en bucle. Pulsa Guardar mezcla. RP recuerda cada par en ese orden en tu dispositivo. En Listas, Activar mix controla la mezcla de esa lista.
+
+En Apariencia puedes probar las animaciones de letras y elegir el fondo de Liquid Glass. En Estadísticas encontrarás RP Rewind cuando esté disponible.
+
 En **Mix diario**, toca una portada para empezar por su canción o guarda el mix como lista en **Biblioteca → Listas**. En **Ajustes → Apariencia → Collage del mix** puedes previsualizar cuatro estilos y activar la rotación diaria.
 
 En **Ajustes → Perfil**, puedes elegir el nombre y la foto que aparecen en Estadísticas. En **Ajustes → Copia de estadísticas**, guarda tu historial en JSON en el destino que elijas o restaura una copia tras confirmar.

@@ -104,6 +104,8 @@ public final class RpEqualizerProcessor extends BaseAudioProcessor {
 
     @Override
     public void queueInput(ByteBuffer input) {
+        // Media3 may pass its shared empty buffer while draining the audio sink.
+        if (!input.hasRemaining()) return;
         Settings next = settings;
         ByteBuffer output = replaceOutputBuffer(input.remaining());
         if (next != current) update(next);

@@ -88,3 +88,17 @@ flutter {
 dependencies {
     implementation("androidx.media:media:1.7.0")
 }
+
+val mixerOutput = layout.buildDirectory.dir("generated/rpMixer/jniLibs")
+val mixerNdk = androidComponents.sdkComponents.ndkDirectory
+val buildMixer by tasks.registering(Exec::class) {
+    val crate = rootProject.file("../native/rp_mixer")
+    workingDir(crate)
+    inputs.files(crate.resolve("Cargo.toml"), crate.resolve("src/lib.rs"))
+    outputs.dir(mixerOutput)
+    doFirst { environment("ANDROID_NDK_HOME", mixerNdk.get().asFile.absolutePath) }
+    commandLine("cargo", "ndk", "-t", "arm64-v8a", "-t", "armeabi-v7a", "-t", "x86_64",
+        "-o", mixerOutput.get().asFile.absolutePath, "build", "--release")
+}
+android.sourceSets.getByName("main").jniLibs.srcDir(mixerOutput.get().asFile)
+tasks.named("preBuild").configure { dependsOn(buildMixer) }

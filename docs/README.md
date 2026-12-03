@@ -1,8 +1,8 @@
 # Documentación de RP Music
 
-## Versión 0.4.0
+## Versión 0.7.0
 
-[Instalación y uso](USO.md) · [Cambios](CAMBIOS-0.4.0.md) · [Pruebas](PRUEBAS-0.4.0.md) · [Notas de publicación](RELEASE-0.4.0.md)
+[Instalación y uso](USO.md) · [Cambios](CAMBIOS-0.7.0.md) · [Pruebas](PRUEBAS-0.7.0.md) · [Notas de publicación](RELEASE-0.7.0.md)
 
 ## Desarrollo
 

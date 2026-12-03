@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app/library_controller.dart';
 import 'app/app_icon.dart';
+import 'app/license_documents.dart';
 import 'app/music_app.dart';
 import 'data/local_store.dart';
 import 'data/music_files.dart';
@@ -22,6 +23,7 @@ import 'lyrics/lyrics_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerResourceLicenses();
   try {
     final directory = await getApplicationSupportDirectory();
     final controller = LibraryController(
@@ -124,10 +126,12 @@ Future<void> main() async {
       // A widget or the media service can start the engine before an Activity
       // attaches the library channel. Scan when the player first has a UI.
       late final AppLifecycleListener listener;
-      listener = AppLifecycleListener(onResume: () {
-        listener.dispose();
-        unawaited(controller.refreshOnStartup());
-      });
+      listener = AppLifecycleListener(
+        onResume: () {
+          listener.dispose();
+          unawaited(controller.refreshOnStartup());
+        },
+      );
     } else {
       unawaited(controller.refreshOnStartup());
     }

@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+
+import '../domain/mix_tone.dart';
+
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -104,4 +108,65 @@ String desktopEqualizerFilters(
       'alimiter=limit=0.95:level=0:latency=1',
   ];
   return filters.isEmpty ? '' : 'lavfi=[${filters.join(',')}]';
+}
+
+final _mixValues = Expando<(String, int, int, int, int)>();
+Future<void> applyMixTone(
+  AudioPlayer player,
+  MixTone tone,
+  double amount,
+) async {
+  final id = player.nativePlayerId;
+  if (id == null) return;
+  final (low, mid, high, sweep) = tone.at(amount);
+  final value = (id, low, mid, high, sweep);
+  final previous = _mixValues[player];
+  if (previous == value ||
+      previous == null && (low, mid, high, sweep) == (0, 0, 0, 0)) {
+    return;
+  }
+  _mixValues[player] = value;
+  if (Platform.isAndroid) {
+    await MethodChannel('com.ryanheise.just_audio.methods.$id')
+        .invokeMethod<void>('rpMixTone', {
+          'low': low,
+          'mid': mid,
+          'high': high,
+          'sweep': sweep,
+        });
+  } else if (Platform.isWindows) {
+    final filters = [
+      for (final (hz, gain) in [(160, low), (1100, mid), (6500, high)])
+        if (gain != 0) 'equalizer=f=$hz:t=q:w=0.75:g=$gain',
+      // This Windows distribution includes the parametric EQ filter. Sample
+      // the roll-off at octave intervals to approximate the mobile sweep.
+      if (sweep != 0)
+        for (final hz in [
+          40,
+          80,
+          160,
+          320,
+          640,
+          1280,
+          2560,
+          5120,
+          10240,
+          16000,
+        ])
+          if (_rolloff(hz, sweep) < -0.5)
+            'equalizer=f=$hz:t=q:w=1.4:g=${_rolloff(hz, sweep).toStringAsFixed(1)}',
+    ];
+    await JustAudioMediaKit.setMixFilters(
+      id,
+      filters.isEmpty ? '' : 'lavfi=[${filters.join(',')}]',
+    );
+  }
+}
+
+double _rolloff(int hz, int sweep) {
+  final cutoff = sweep < 0
+      ? 20000 * math.pow(.015, -sweep / 100)
+      : 20 * math.pow(150, sweep / 100);
+  final ratio = sweep < 0 ? hz / cutoff : cutoff / hz;
+  return (-10 * math.log(1 + ratio * ratio) / math.ln10).clamp(-24, 0);
 }
