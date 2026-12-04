@@ -1,5 +1,5 @@
 // Local release probe, never used as the production entry point.
-// flutter build apk --release -t tools/android_notification_probe.dart
+// flutter build apk --release -t tools/diagnostics/android_notification_probe.dart
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

@@ -68,7 +68,7 @@ gradle.taskGraph.whenReady {
     if (releaseRequested) {
         listOf("RP_ANDROID_KEYSTORE", "RP_ANDROID_STORE_PASSWORD", "RP_ANDROID_KEY_PASSWORD").forEach {
             require(!System.getenv(it).isNullOrBlank()) {
-                "Missing production signing configuration. Use tools/build-android-signed.ps1."
+                "Missing production signing configuration. Use tools/release/build-android-signed.ps1."
             }
         }
     }

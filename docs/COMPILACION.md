@@ -50,7 +50,7 @@ Desde la raíz del proyecto:
 flutter build apk --release
 ```
 
-El APK resultante está en `build/app/outputs/flutter-apk/app-release.apk`. Es un archivo de compilación local; no sustituye por sí solo paquetes de `dist` ni releases publicadas. La firma release actual requiere credenciales de producción y transición compatible; usar tools/build-android-signed.ps1 y consultar ANDROID-SIGNING.md. No distribuir el APK intermedio de Gradle antes de la firma final validada.
+El APK resultante está en `build/app/outputs/flutter-apk/app-release.apk`. Es un archivo de compilación local; no sustituye por sí solo paquetes de `dist` ni releases publicadas. La firma release actual requiere credenciales de producción y transición compatible; usar tools/release/build-android-signed.ps1 y consultar ANDROID-SIGNING.md. No distribuir el APK intermedio de Gradle antes de la firma final validada.
 
 Usar el flujo completo de Flutter para que regenere el registro de plugins correspondiente a release. Omitir ese paso con `--no-pub` o invocar Gradle directamente después de una compilación debug puede dejar un registro que incluye `integration_test`, aunque esa dependencia de pruebas no se enlace en release.
 
@@ -63,7 +63,7 @@ Descargar desde [Adoptium](https://adoptium.net/temurin/releases/?version=17), e
 
 El proyecto incluye third_party/audio_service 0.18.19 con dos ajustes Android de foreground/wake lock descritos en su RP-MUSIC-PATCH.md; se selecciona mediante dependency_overrides. No sustituir por Pub sin revisar la corrección y repetir las pruebas nativas. No se modifica la caché global. La copia incluye licencia MIT y fuentes de las plataformas declaradas.
 
-Para probar segundo plano: `flutter test integration_test/android_notification_test.dart -d <emulador>`. La sonda release de tools/android_notification_probe.dart es independiente de la entrada normal; no distribuirla. Se puede enviar la actividad a Inicio después de RP_PROBE_READY y leer RP_RELEASE_PROBE en logcat.
+Para probar segundo plano: `flutter test integration_test/android_notification_test.dart -d <emulador>`. La sonda release de tools/diagnostics/android_notification_probe.dart es independiente de la entrada normal; no distribuirla. Se puede enviar la actividad a Inicio después de RP_PROBE_READY y leer RP_RELEASE_PROBE en logcat.
 
 La prueba integration_test/update_install_test.dart necesita preparar antes un APK real del mismo certificado con código superior. El escenario usado fue una sonda local con --build-number 7, mientras la app de prueba era código 6. Guardar la sonda en build/update-check, instalar manualmente la APK debug de integración, transferir la muestra con `adb push` a /data/local/tmp/rp-update-fixture.apk y copiarla con `adb shell run-as com.example.rp_music` a files/updates/rp-music-update.apk. Crear primero files/updates con run-as. Con REQUEST_INSTALL_PACKAGES deshabilitado para la fuente, la prueba espera que se abra autorización después de validar hash/versión/firma. Ejecutar la prueba sobre la app debug ya preparada; su limpieza automática puede desinstalarla al terminar. No requiere root. No se confirmó instalación ni se distribuyó esa sonda de código 7.
 

@@ -6,6 +6,8 @@
 
 ## Desarrollo
 
+[Herramientas de desarrollo y comandos](../tools/README.md)
+
 - [Crear y probar temas de RP Music](TEMAS.md) para RP Music 0.4.0.
 
 - [Compilación para Android y Windows](COMPILACION.md) y [firma de Android](ANDROID-SIGNING.md).

@@ -1,6 +1,6 @@
 """Deriva iconos de plataforma de la variante A aprobada. Requiere Pillow.
 
-Ejecutar desde cualquier carpeta: python tools/generar_iconos.py
+Ejecutar desde la raíz: python tools/branding/generar_iconos.py
 Para sustituir la marca, pasar la ruta de un PNG cuadrado como argumento.
 Para regenerar una variante del selector, usar --alternate christmas o monochrome.
 No regenera ni redibuja el diseño original.
@@ -9,7 +9,7 @@ import argparse
 from pathlib import Path
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / 'assets/branding/rp-music-variant-a.png'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('source', nargs='?', type=Path)

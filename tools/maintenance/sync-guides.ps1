@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-Set-Location (Split-Path $PSScriptRoot)
+Set-Location (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 $root = (Get-Location).Path
 $backup = Join-Path $root ('dist\archivo\skills-' + [guid]::NewGuid())
 $guides = @(Get-ChildItem docs\skills\rp-music-*\SKILL.md -File)

@@ -10,7 +10,7 @@ param(
     [string]$BuildTools = '36.0.0'
 )
 $ErrorActionPreference = 'Stop'
-$repoPath = Split-Path -Parent $PSScriptRoot
+$repoPath = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $privatePath = Join-Path $repoPath '.signing'
 if (!$JdkPath) { throw 'Selecciona un JDK completo mediante JAVA_HOME o -JdkPath.' }
 if (!$SdkPath) { $SdkPath = Join-Path $env:LOCALAPPDATA 'Android/sdk' }

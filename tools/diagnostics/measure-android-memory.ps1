@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 if ($Adb -eq 'adb' -and !(Get-Command adb -ErrorAction SilentlyContinue)) {
     $Adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
 }
-$folder = Join-Path (Split-Path $PSScriptRoot) 'dist\memory'
+$folder = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'dist\memory'
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
 $file = Join-Path $folder ("android-{0}.csv" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 for ($i = 1; $i -le $Samples; $i++) {

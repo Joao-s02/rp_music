@@ -9,6 +9,6 @@ En Windows, con 10.000 pistas sintéticas y una lista de 500, preparar 100 selec
 
 ## Comparación en Android pendiente
 
-En el mismo teléfono, compara compilaciones release con la misma biblioteca y brillo. Ejecuta `./tools/measure-android-memory.ps1 -Samples 90 -Seconds 5` en PowerShell con RP abierto y ADB conectado. Guarda cada CSV de `dist/memory` con su versión y escenario. El lector de PSS se probó con datos simulados. ADB no pudo iniciar en el entorno de desarrollo.
+En el mismo teléfono, compara compilaciones release con la misma biblioteca y brillo. Ejecuta `./tools/diagnostics/measure-android-memory.ps1 -Samples 90 -Seconds 5` en PowerShell con RP abierto y ADB conectado. Guarda cada CSV de `dist/memory` con su versión y escenario. El lector de PSS se probó con datos simulados. ADB no pudo iniciar en el entorno de desarrollo.
 
 Registra un minuto en reposo, cambia 30 canciones con portadas grandes, abre y cierra el Mixer diez veces y deja estabilizar la memoria dos minutos. Repite con fondo difuminado y color dinámico por separado y juntos. Compara PSS inicial, pico y final. Mide batería y fluidez por separado. Comprueba también saltos cerca del fundido, reproducción en segundo plano y reapertura de listas.

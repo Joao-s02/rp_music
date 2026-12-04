@@ -3,7 +3,7 @@ param(
     [string]$JdkPath = $env:JAVA_HOME
 )
 $ErrorActionPreference = 'Stop'
-$privatePath = Join-Path (Split-Path -Parent $PSScriptRoot) '.signing'
+$privatePath = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) '.signing'
 $keytool = Join-Path $JdkPath 'bin/keytool.exe'
 if (!(Test-Path -LiteralPath $keytool)) { throw 'Selecciona un JDK completo.' }
 if (Test-Path -LiteralPath $BackupDirectory) { throw 'Elige una carpeta nueva para no sobrescribir un respaldo.' }
