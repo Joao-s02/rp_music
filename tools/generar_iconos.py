@@ -76,9 +76,4 @@ if options.alternate:
         '</adaptive-icon>\n',
         encoding='utf-8',
     )
-else:
-    for size in [192, 512]:
-        save_icon(f'web/icons/Icon-{size}.png', size)
-        save_icon(f'web/icons/Icon-maskable-{size}.png', size, True)
-    save_icon('web/favicon.png', 32)
 print(f'Iconos de {launcher} generados y verificados.')
