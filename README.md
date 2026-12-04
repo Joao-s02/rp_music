@@ -2,69 +2,71 @@
 
 # RP Music
 
-**Tu música. Tus reglas.**
+🌐 **English** | [Español](README.es.md)
 
-Reproductor de música local, gratuito y de código abierto para **Android y Windows**.
+**Your music. Your rules.**
 
-[Descargar RP Music](https://github.com/Joao-s02/rp_music/releases/latest) · [Ver el tráiler](https://youtu.be/lobwRKtXv-M) · [Guía de uso](docs/USO.md) · [Novedades](https://github.com/Joao-s02/rp_music/releases)
+A free, open-source local music player for **Android and Windows**.
+
+[Download RP Music](https://github.com/Joao-s02/rp_music/releases/latest) · [Watch the trailer](https://youtu.be/lobwRKtXv-M) · [User guide (Spanish)](docs/USO.md) · [Release notes](https://github.com/Joao-s02/rp_music/releases)
 
 </div>
 
 ---
 
-RP Music reproduce las canciones que ya tienes en tu teléfono o PC. Puedes preparar la transición entre dos pistas, seguir la letra mientras suena la música y descubrir qué artistas te acompañaron durante el año. Todo desde tu propia biblioteca, sin crear una cuenta ni depender de una conexión para escuchar.
+Play the music you already have on your phone or PC. Fine-tune the transition between two tracks, follow along with synced lyrics, and look back at the artists you listened to throughout the year. You can listen offline without an account.
 
-## Descarga e instalación
+## Download and install
 
-Elige tu archivo en la **[última versión disponible](https://github.com/Joao-s02/rp_music/releases/latest)**. RP Music está en beta.
+Choose a file from the **[latest release](https://github.com/Joao-s02/rp_music/releases/latest)**. RP Music is currently in beta.
 
-| Plataforma | Archivo | Cómo instalar |
+| Platform | File | Installation |
 | --- | --- | --- |
-| Android ARM64 | `*-android-arm64.apk` | Elige esta descarga más pequeña si tu dispositivo es ARM64. Abre el APK para instalarlo. |
-| Android universal | `*-android.apk` | Si tienes dudas sobre la arquitectura de tu teléfono, usa este APK. |
-| Windows x64 | `*-windows-x64.zip` | Extrae toda la carpeta y abre `rp_music.exe`. |
+| Android ARM64 | `*-android-arm64.apk` | Choose this smaller download if your device uses ARM64. Open the APK to install it. |
+| Android universal | `*-android.apk` | Open this APK if you're unsure which architecture your phone uses. |
+| Windows x64 | `*-windows-x64.zip` | Extract the entire archive and run `rp_music.exe`. |
 
-Para actualizar en Android, instala el APK sobre la versión anterior. En Windows, cierra RP Music antes de extraer la nueva versión. Puedes comprobar la integridad de cada descarga comparando su hash SHA-256 con el archivo `SHA256SUMS.txt` de la publicación.
+To update on Android, install the new APK over the existing version. On Windows, close RP Music before extracting the new release. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt` on the release page.
 
-## Explora tu colección
+## Explore your collection
 
-- **Biblioteca.** Navega por canciones, álbumes, artistas, carpetas y listas. Elige qué carpetas incluir y filtra las pistas demasiado cortas.
-- **Mix diario.** Redescubre canciones de tu colección. Toca una portada del collage para empezar por esa pista o guarda la selección como lista antes de que cambie.
-- **Cola editable.** Mira qué viene después incluso en modo aleatorio. Reordena las canciones, mezcla la cola o bloquéala para evitar movimientos accidentales.
+- **Library.** Browse songs, albums, artists, folders, and playlists. Choose which folders to scan and set a minimum track length.
+- **Daily Mix.** Rediscover songs from your collection. Tap a cover in the collage to start with that track, or save the mix as a playlist before it changes.
+- **Editable queue.** See what's next even when shuffle is on. Reorder tracks, shuffle the queue, or lock the order to prevent accidental changes.
 
-## Decide cómo suena cada transición
+## Shape each transition
 
-Con el **Mixer** puedes preparar el paso de una canción a la siguiente. Abre la cola, toca el control entre dos pistas y desplaza las ondas para elegir dónde entra la segunda canción. Ajusta el fundido y escucha el resultado en bucle antes de guardarlo.
+Use the **Mixer** to choose how one song flows into the next. Open the queue, tap the control between two tracks, and drag the waveforms to set when the second track comes in. Adjust the crossfade and preview the transition on a loop before saving it.
 
-RP recuerda la mezcla para ese par de canciones en ese orden. También puedes ajustar el sonido con el ecualizador básico o avanzado y usar ReplayGain para reducir las diferencias de volumen entre pistas compatibles.
+RP remembers the mix for that pair of tracks in that order. You can also fine-tune your sound with the basic or advanced equalizer and use ReplayGain to even out volume differences between supported tracks.
 
-## Personaliza el reproductor
+## Make the player your own
 
-- **Letras sincronizadas** con cuatro estilos y resaltado progresivo cuando la letra incluye tiempos por palabra.
-- **Temas y colores** con Liquid Glass, modo AMOLED y tonos que se adaptan a la portada.
-- **Controles de apariencia** para ajustar la escala de la interfaz y desactivar las animaciones.
-- **Widgets en Android** y **atajos de teclado en Windows** para controlar la reproducción.
+- **Synced lyrics** with four styles and progressive highlighting when word timings are available.
+- **Themes and colors** including Liquid Glass, AMOLED mode, and colors that adapt to the cover art.
+- **Appearance settings** to resize the interface and turn off animations.
+- **Android widgets** and **Windows keyboard shortcuts** for playback control.
 
-## Tu historia musical
+## Your listening history
 
-Consulta tu tiempo de escucha por día, semana o mes, tus canciones y artistas más escuchados y tus rachas. Desde Ajustes puedes exportar tus estadísticas y restaurarlas en otro dispositivo.
+See your listening time by day, week, or month, along with your top songs, favorite artists, and listening streaks. You can export your stats from Settings and restore them on another device.
 
-**RP Rewind** reúne lo más escuchado del año en un resumen que puedes compartir. Cuando esté disponible, reflejará el historial que RP haya registrado en tu dispositivo.
+**RP Rewind** turns your most-played music of the year into a recap you can share. When available, it will reflect the listening history RP has recorded on your device.
 
-## Privacidad y funcionamiento sin conexión
+## Privacy and offline playback
 
-La reproducción, el análisis del Mixer y las estadísticas funcionan en tu dispositivo. RP Music no incluye un catálogo de streaming. Las funciones opcionales como consultar actualizaciones o abrir enlaces externos requieren conexión.
+Playback, Mixer analysis, and listening stats all run on your device. RP Music has no streaming catalog. Optional features such as checking for updates and opening external links require an internet connection.
 
-## Participa en el proyecto
+## Contribute
 
-¿Encontraste un error o tienes una idea? [Abre un issue](https://github.com/Joao-s02/rp_music/issues). Si reportas un fallo, incluye la versión de RP Music, tu sistema operativo y los pasos para reproducirlo.
+Found a bug or have an idea? [Open an issue](https://github.com/Joao-s02/rp_music/issues). For bug reports, include your RP Music version, operating system, and steps to reproduce the problem.
 
-Si quieres colaborar con código, RP Music utiliza **Flutter y Dart**, con **Rust** para el análisis de audio del Mixer. Puedes empezar por la [guía de compilación](docs/COMPILACION.md) y consultar la [documentación del proyecto](docs/README.md).
+RP Music uses **Flutter and Dart**, with **Rust** for audio analysis in the Mixer. To contribute code, start with the [build guide](docs/COMPILACION.md) and [project documentation](docs/README.md), both in Spanish.
 
-Desarrollado por [Joao-s02](https://github.com/Joao-s02). Gracias a [Santander2023](https://github.com/Santander2023) y [jhon-mvp25X](https://github.com/jhon-mvp25X) por probar RP Music en Android.
+Developed by [Joao-s02](https://github.com/Joao-s02). Thanks to [Santander2023](https://github.com/Santander2023) and [jhon-mvp25X](https://github.com/jhon-mvp25X) for testing RP Music on Android.
 
-## Licencia
+## License
 
-El código propio de RP Music se distribuye bajo la [GNU GPL versión 3 o posterior](LICENSE) (`GPL-3.0-or-later`). Las dependencias y los recursos de terceros conservan sus respectivas licencias.
+RP Music's own code is licensed under the [GNU GPL version 3 or later](LICENSE) (`GPL-3.0-or-later`). Third-party dependencies and assets retain their respective licenses.
 
-[Avisos de terceros](THIRD_PARTY_NOTICES.md) · [Uso de la marca](BRANDING.md) · [Distribución del código fuente](docs/DISTRIBUCION-FUENTE.md)
+[Third-party notices](THIRD_PARTY_NOTICES.md) · [Brand guidelines](BRANDING.md) · [Source distribution](docs/DISTRIBUCION-FUENTE.md)
