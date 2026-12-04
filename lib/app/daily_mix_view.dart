@@ -89,8 +89,7 @@ class _DailyMixViewState extends State<DailyMixView>
             for (final listen in stats?.tracksFor(null) ?? [])
               listen.id: listen.track.count,
           }, previous: previous);
-    final byId = {for (final track in library.tracks) track.id: track};
-    final tracks = [for (final id in mix.ids) ?byId[id]];
+    final tracks = [for (final id in mix.ids) ?library.trackById(id)];
     if (mix.ids.isNotEmpty && mix != previous) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && DailyMix.fromJson(library.dailyMix)?.day != day) {

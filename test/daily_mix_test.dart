@@ -71,10 +71,18 @@ void main() {
     final row = find.byWidgetPredicate(
       (w) => w is ListTile && w.selected && w.trailing is TrackPlaybackBars,
     );
+    // On compact screens the selected row is outside the lazy list viewport.
+    final scrollable = find.descendant(
+      of: find.byType(DailyMixView),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(row, 120, scrollable: scrollable);
     final tile = tester.widget<ListTile>(row.first);
     expect(tile.selected, isTrue);
     expect(tile.trailing, isA<TrackPlaybackBars>());
-    await tester.tap(find.byTooltip('Reproducir mix en aleatorio'));
+    final shuffle = find.byTooltip('Reproducir mix en aleatorio');
+    await tester.scrollUntilVisible(shuffle, -120, scrollable: scrollable);
+    await tester.tap(shuffle);
     await tester.pumpAndSettle();
     expect(audio.shuffle, isTrue);
     expect(audio.index, 0);

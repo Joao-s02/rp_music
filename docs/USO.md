@@ -30,9 +30,9 @@ En Android, descarga el APK universal o ARM64 si tu teléfono admite esa arquite
 - Abre **Cola → Mezclar cola** para barajar las canciones pendientes.
 - **Repetir todo** viene activado por defecto. Al terminar la última pista, empieza otra vuelta con el mismo orden o con una mezcla nueva si usas **Aleatorio**. Con la repetición desactivada, la cola vuelve al inicio y queda en pausa.
 
-Consulta [los cambios](CAMBIOS-0.5.1.md) y [las pruebas](PRUEBAS-0.5.1.md) de esta versión.
+Consulta [los cambios](releases/CAMBIOS-0.5.1.md) y [las pruebas](releases/PRUEBAS-0.5.1.md) de esta versión.
 
-[Instalar y usar RP Music 0.4.0](USO-0.4.0.md).
+[Instalar y usar RP Music 0.4.0](releases/USO-0.4.0.md).
 
 ## RP Music 0.4.0
 
@@ -68,6 +68,6 @@ Comprobación reproducible con datos sintéticos:
 flutter test --no-pub --reporter expanded --concurrency=1 test/library_recovery_test.dart test/core_test.dart
 ```
 
-[Pruebas y límites de la entrega](PRUEBAS-0.3.20.md).
+[Pruebas y límites de la entrega](releases/PRUEBAS-0.3.20.md).
 
 En la edición Android de GitHub, **Actualizar** descarga la nueva versión. **Más tarde** cierra el aviso y **Cancelar descarga** elimina la descarga parcial. Cuando RP comprueba el SHA-256, pulsa **Guardar APK**, elige la carpeta y abre el archivo desde Archivos.

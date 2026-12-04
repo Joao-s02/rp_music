@@ -1,8 +1,8 @@
 # Documentación de RP Music
 
-## Versión 0.7.0
+## Versión 0.7.1
 
-[Instalación y uso](USO.md) · [Cambios](CAMBIOS-0.7.0.md) · [Pruebas](PRUEBAS-0.7.0.md) · [Notas de publicación](RELEASE-0.7.0.md)
+[Instalación y uso](USO.md) · [Cambios](CAMBIOS-0.7.1.md) · [Pruebas](PRUEBAS-0.7.1.md) · [Notas de publicación](RELEASE-0.7.1.md)
 
 ## Desarrollo
 
@@ -16,9 +16,9 @@ Las versiones anteriores a 0.4.0 usaban el catálogo histórico [rp-music-extens
 
 ## Versiones anteriores
 
-El [historial por versión](releases/README.md) reúne las guías, pruebas y notas de cada entrega en sus rutas originales.
+El [historial por versión](releases/README.md) reúne las guías, pruebas y notas de cada entrega en la carpeta de versiones anteriores.
 
 
 ## RP Music 0.4.1
 
-[Uso](USO-0.4.1.md) · [Cambios](CAMBIOS-0.4.1.md) · [Pruebas](PRUEBAS-0.4.1.md) · [Release](RELEASE-0.4.1.md)
+[Uso](releases/USO-0.4.1.md) · [Cambios](releases/CAMBIOS-0.4.1.md) · [Pruebas](releases/PRUEBAS-0.4.1.md) · [Release](releases/RELEASE-0.4.1.md)

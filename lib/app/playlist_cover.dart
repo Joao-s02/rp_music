@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../domain/track.dart';
 import 'library_controller.dart';
 
 Future<void> choosePlaylistCover(
@@ -145,7 +146,13 @@ class _PlaylistCoverState extends State<PlaylistCover> {
   @override
   Widget build(BuildContext context) {
     final path = widget.library.playlistMeta[widget.name]?['cover'];
-    final tracks = widget.library.playlistTracks(widget.name).take(4).toList();
+    final tracks = path is String
+        ? const <Track>[]
+        : widget.library.availablePlaylistTracks(widget.name).take(4).toList();
+    final pixels = (widget.size * MediaQuery.devicePixelRatioOf(context))
+        .ceil()
+        .clamp(1, 1024)
+        .toInt();
     return ClipRRect(
       borderRadius: BorderRadius.circular(10),
       child: SizedBox(
@@ -154,6 +161,7 @@ class _PlaylistCoverState extends State<PlaylistCover> {
         child: path is String
             ? Image.file(
                 File(path),
+                cacheWidth: pixels,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => widget.showPlaceholder
                     ? placeholder()
@@ -189,9 +197,7 @@ class _PlaylistCoverState extends State<PlaylistCover> {
                                         ? placeholder()
                                         : Image.memory(
                                             snapshot.data!,
-                                            cacheWidth: widget.size > 100
-                                                ? 512
-                                                : 128,
+                                            cacheWidth: (pixels + 1) ~/ 2,
                                             fit: BoxFit.cover,
                                             errorBuilder: (_, _, _) =>
                                                 placeholder(),

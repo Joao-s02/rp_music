@@ -576,12 +576,21 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     _refreshCrossfadeTimer();
   }
 
-  void _refreshCrossfadeTimer() {
+  static const _fadeTick = Duration(milliseconds: 50);
+  static const _idleTick = Duration(milliseconds: 500);
+  Duration? _scheduledTick;
+
+  void _refreshCrossfadeTimer({Duration interval = _fadeTick}) {
     if ((_effectiveFade > 0 || _outgoing != null) &&
         player.playing &&
         !_shuttingDown) {
-      _crossfadeTimer ??= Timer.periodic(
-        const Duration(milliseconds: 50),
+      if (_crossfadeTimer?.isActive == true && _scheduledTick == interval) {
+        return;
+      }
+      _crossfadeTimer?.cancel();
+      _scheduledTick = interval;
+      _crossfadeTimer = Timer.periodic(
+        interval,
         (_) => _tickCrossfade(),
       );
     } else {
@@ -677,6 +686,12 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
         : cue != null
         ? Duration(milliseconds: fadeMs)
         : _mixLength(duration, Duration(seconds: crossfadeSeconds));
+    // Restore fine timing well before the four-second preload window.
+    _refreshCrossfadeTimer(
+      interval: remaining > fade + const Duration(seconds: 6)
+          ? _idleTick
+          : _fadeTick,
+    );
     // Leave short tracks intact and avoid overlapping most of either track.
     if ((cue == null && duration <= fade * 2) ||
         remaining > fade + const Duration(seconds: 4)) {
@@ -1632,6 +1647,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
             _manualFadeLength = crossfadeDuration;
           }
           _outgoing = outgoing;
+          _refreshCrossfadeTimer();
           _outgoingGain = _currentGain;
           _player = incoming;
           _currentGain = _incomingGain;
@@ -1883,6 +1899,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       _listeningSeeks--;
     }
     _failedCrossfadeEntry = null;
+    _refreshCrossfadeTimer();
     _tickCrossfade();
     if (sessionStore != null) {
       _seekCheckpoint?.cancel();

@@ -39,16 +39,26 @@ fn open_input(path: &str) -> Option<File> {
 }
 
 // Estimate major/minor key from short mono windows using pitch-class energy.
-fn add_chroma(samples: &[f32], channels: usize, rate: u32, chroma: &mut [f64;12]) {
+// Once a bin reaches full scale, later packets cannot increase its value.
+fn update_peak(peak: &mut u8, samples: &[f32]) {
+    if *peak == u8::MAX {
+        return;
+    }
+    let amplitude = samples.iter().fold(0.0_f32, |p, v| p.max(v.abs()));
+    *peak = (*peak).max((amplitude * 255.0) as u8);
+}
+
+fn add_chroma(samples: &[f32], channels: usize, rate: u32, chroma: &mut [f64;12], mono: &mut Vec<f64>) {
     let stride = (rate / 4000).max(1) as usize;
-    let mono: Vec<f64> = samples.chunks_exact(channels * stride).map(|frame|
-        frame.iter().map(|v| *v as f64).sum::<f64>() / frame.len() as f64).collect();
+    mono.clear();
+    mono.extend(samples.chunks_exact(channels * stride).map(|frame|
+        frame.iter().map(|v| *v as f64).sum::<f64>() / frame.len() as f64));
     if mono.len()<128 {return;}
     for note in 48..84 {
         let hz=440.0 * 2f64.powf((note as f64-69.0)/12.0);
         let c=2.0*(std::f64::consts::TAU * hz * stride as f64 / rate as f64).cos();
         let (mut a,mut b)=(0.,0.);
-        for v in &mono {let y=v+c*a-b;b=a;a=y;}
+        for v in mono.iter() {let y=v+c*a-b;b=a;a=y;}
         chroma[note%12]+=(a*a+b*b-c*a*b).max(0.).sqrt();
     }
 }
@@ -84,6 +94,7 @@ fn analyze(path: &str, mut waveform: Option<(&mut [u8], u32, &mut u32)>) -> Opti
     let mut scratch_capacity = 0;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
     let mut chroma=[0.;12];
+    let mut mono = Vec::new();
     let mut tonal_window=Vec::new();
     let mut frame_index = 0u64;
     while waveform.is_some() || (onsets.len() < 2400 && std::time::Instant::now() < deadline) {
@@ -106,7 +117,7 @@ fn analyze(path: &str, mut waveform: Option<(&mut [u8], u32, &mut u32)>) -> Opti
             if frame_index < spec.rate as u64 * 60 && frame_index % (spec.rate as u64*3) < spec.rate as u64/5 {
                 tonal_window.extend_from_slice(samples.samples());
             } else if !tonal_window.is_empty() {
-                add_chroma(&tonal_window, channels, spec.rate, &mut chroma);
+                add_chroma(&tonal_window, channels, spec.rate, &mut chroma, &mut mono);
                 tonal_window.clear();
             }
             let scale = peaks.len() as u64 * 1000;
@@ -121,8 +132,7 @@ fn analyze(path: &str, mut waveform: Option<(&mut [u8], u32, &mut u32)>) -> Opti
                 let boundary = ((bin + 1) * denominator).div_ceil(scale);
                 let count = (boundary - frame_index).min((remaining.len() / channels) as u64);
                 let (part, rest) = remaining.split_at(count as usize * channels);
-                let amplitude = part.iter().fold(0.0_f32, |p,v| p.max(v.abs()));
-                peaks[bin as usize] = peaks[bin as usize].max((amplitude * 255.0) as u8);
+                update_peak(&mut peaks[bin as usize], part);
                 remaining = rest;
                 frame_index += count;
             }
@@ -166,6 +176,21 @@ pub unsafe extern "C" fn rp_waveform(path: *const c_char, bins: *mut u8, duratio
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn waveform_matches_scalar_for_partial_blocks_and_clipping() {
+        let data = [0.0, -0.12, 0.1, f32::NAN, -0.73, 0.9, -1.5, 0.0, 0.2];
+        for start in 0..=data.len() {
+            for end in start..=data.len() {
+                let part = &data[start..end];
+                let old = part.iter().fold(0.0_f32, |p, v| p.max(v.abs()));
+                for initial in [0, 127, 255] {
+                    let mut peak = initial;
+                    update_peak(&mut peak, part);
+                    assert_eq!(peak, initial.max((old * 255.0) as u8));
+                }
+            }
+        }
+    }
     #[test]
     fn tonal_profile_and_silence() {
         assert_eq!(estimate_key([0.;12]),0);

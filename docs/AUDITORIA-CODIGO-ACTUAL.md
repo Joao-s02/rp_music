@@ -1,3 +1,5 @@
+> Auditoría histórica. Algunas rutas corresponden a funciones retiradas. Consulta la [arquitectura vigente](ARQUITECTURA.md).
+
 # Auditoría del código actual de RP Music
 
 **Conclusión:** el proyecto tiene una separación funcional reconocible y protecciones útiles, pero necesita reforzar recuperación de datos, cancelación de operaciones, coherencia del estado y límites de integración. Hay responsabilidades entrelazadas y lógica duplicada con consecuencias concretas; no hay evidencia suficiente para calificar todo el proyecto como «código espagueti» ni para recomendar una reescritura.
@@ -69,7 +71,7 @@ Los mínimos de aceptación siguientes son **propuestas para trabajos futuros**,
 
 ### A02 — Comprobar DNS antes de abrir una URL no fija el destino efectivo
 
-**Evidencia:** [JavascriptScreenService](../lib/extensions/javascript_screen_service.dart), líneas 237–275; [ExtensionSourceBroker](../lib/sources/extension_source_broker.dart), líneas 19–22.
+**Evidencia:** JavascriptScreenService (`../lib/extensions/javascript_screen_service.dart`, ruta antigua), líneas 237–275; ExtensionSourceBroker (`../lib/sources/extension_source_broker.dart`, ruta antigua), líneas 19–22.
 
 `resolvePublicStream()` resuelve el dominio y verifica que las direcciones sean públicas. Luego `HttpClient.getUrl()` establece una conexión independiente y, finalmente, el reproductor vuelve a abrir la URI devuelta. La dirección comprobada no queda fijada a esas conexiones.
 
@@ -87,7 +89,7 @@ Los mínimos de aceptación siguientes son **propuestas para trabajos futuros**,
 
 ### A03 — Cancelar durante la escritura SAF todavía puede guardar otra canción
 
-**Evidencia:** [AlbumDownload](../lib/sources/album_download.dart), líneas 159–180, 213–214 y 298–300; [MainActivity](../android/app/src/main/kotlin/com/example/rp_music/MainActivity.kt), líneas 179–203.
+**Evidencia:** AlbumDownload (`../lib/sources/album_download.dart`, ruta antigua), líneas 159–180, 213–214 y 298–300; [MainActivity](../android/app/src/main/kotlin/com/example/rp_music/MainActivity.kt), líneas 179–203.
 
 La cancelación se revisa antes de llamar a `writeDownload`, pero la copia Android usa `copyTo` sin token de cancelación. Al regresar se incrementa el contador de guardadas. El mensaje «La petición en curso terminará sin guardar otra canción» promete más de lo que asegura esa fase.
 
@@ -139,7 +141,7 @@ Las selecciones se serializan mediante `_operations`. La espera de `onlineSource
 
 ### A07 — La descarga individual puede aceptar una respuesta 206 incompleta
 
-**Evidencia:** [SourceAudioTransfer](../lib/sources/source_audio_transfer.dart), líneas 55–70, 107–109, 153–163 y 184–189; [SourceDownload](../lib/sources/source_download.dart), línea 17.
+**Evidencia:** SourceAudioTransfer (`../lib/sources/source_audio_transfer.dart`, ruta antigua), líneas 55–70, 107–109, 153–163 y 184–189; SourceDownload (`../lib/sources/source_download.dart`, ruta antigua), línea 17.
 
 `receiveFile()` usa el total de `Content-Range` como longitud esperada. `receive()` verifica la coherencia declarada del rango, pero al terminar compara los bytes solo contra `Content-Length`, si existe. La descarga individual utiliza esta segunda ruta.
 

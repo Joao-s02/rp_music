@@ -72,6 +72,14 @@ class _MusicAppState extends State<MusicApp> with WidgetsBindingObserver {
   String? _accentTrack;
   int? _accentStamp;
   Future<Color?>? _coverAccent;
+  (MusicAppearance?, int?, bool, bool)? _themeKey;
+  late ThemeData _lightTheme;
+  late ThemeData _darkTheme;
+
+  @override
+  void didHaveMemoryPressure() {
+    widget.library.releaseImageCaches();
+  }
   AppIcon _automaticIcon = AppIcon.automatic.resolve(DateTime.now());
 
   @override
@@ -142,22 +150,23 @@ class _MusicAppState extends State<MusicApp> with WidgetsBindingObserver {
                             library.accentColor != 0
                         ? library.accentColor
                         : null);
+                final fromCover = trackId != null &&
+                    cover.connectionState == ConnectionState.done &&
+                    cover.hasData;
+                final key = (theme, accent, fromCover, library.amoled);
+                if (_themeKey != key) {
+                  _lightTheme = musicTheme(Brightness.light, accent,
+                      appearance: theme, fromArtwork: fromCover);
+                  _darkTheme = musicTheme(Brightness.dark, accent,
+                      appearance: theme, fromArtwork: fromCover,
+                      amoled: library.amoled);
+                  _themeKey = key;
+                }
                 return MaterialApp(
                   title: 'RP Music',
                   debugShowCheckedModeBanner: false,
-                  theme: musicTheme(
-                    Brightness.light,
-                    accent,
-                    appearance: theme,
-                    fromArtwork: trackId != null && cover.hasData,
-                  ),
-                  darkTheme: musicTheme(
-                    Brightness.dark,
-                    accent,
-                    appearance: theme,
-                    fromArtwork: trackId != null && cover.hasData,
-                    amoled: library.amoled,
-                  ),
+                  theme: _lightTheme,
+                  darkTheme: _darkTheme,
                   themeAnimationDuration: library.animateTabChanges
                       ? kThemeAnimationDuration
                       : Duration.zero,
@@ -2033,8 +2042,8 @@ class _MusicHomeState extends State<MusicHome>
   Widget playlistView() {
     if (group != null && library.playlists.containsKey(group)) {
       final name = group!;
-      final missing = library.missingInPlaylist(name);
       final tracks = library.playlistTracks(name);
+      final missing = library.playlists[name]!.length - tracks.length;
       final mixEnabled = library.playlistMeta[name]?['mixEnabled'] == true;
       final colors = Theme.of(context).colorScheme;
       final mixForeground = mixEnabled
@@ -2228,7 +2237,7 @@ class _MusicHomeState extends State<MusicHome>
                           leading: PlaylistCover(library: library, name: name),
                           title: Text(name),
                           subtitle: Text(
-                            '${library.playlistTracks(name).length} disponibles'
+                            '${(library.playlists[name]?.length ?? 0) - missing} disponibles'
                             '${missing > 0 ? ' · $missing no disponibles' : ''}',
                           ),
                           onTap: () => selectGroup(name),
@@ -3584,6 +3593,7 @@ class _PlayerBackdrop extends StatelessWidget {
                           library: library,
                           size: double.infinity,
                           cornerRadius: 0,
+                          blurredBackground: true,
                           showPlaceholder: false,
                         ),
                       ),
@@ -3606,6 +3616,7 @@ class Artwork extends StatefulWidget {
     required this.id,
     required this.library,
     this.size = 44,
+    this.blurredBackground = false,
     this.modifiedMs,
     this.showPlaceholder = true,
     this.cornerRadius = 8,
@@ -3613,6 +3624,7 @@ class Artwork extends StatefulWidget {
   final String? id;
   final int? modifiedMs;
   final double size;
+  final bool blurredBackground;
   final bool showPlaceholder;
   final double cornerRadius;
   final LibraryController library;
@@ -3623,7 +3635,7 @@ class Artwork extends StatefulWidget {
 class _ArtworkState extends State<Artwork> {
   Future<Uint8List?>? image;
   int? loadedStamp;
-  bool get useThumbnail => widget.size <= 180;
+  bool get useThumbnail => widget.blurredBackground || widget.size <= 180;
   int stamp(String id) =>
       widget.modifiedMs ?? widget.library.thumbnailStamp(id);
 
@@ -3639,7 +3651,7 @@ class _ArtworkState extends State<Artwork> {
     if (old.id != widget.id ||
         (widget.id != null && loadedStamp != stamp(widget.id!)) ||
         old.library != widget.library ||
-        (old.size <= 180) != useThumbnail) {
+        (old.blurredBackground || old.size <= 180) != useThumbnail) {
       load();
     }
   }
@@ -3680,7 +3692,7 @@ class _ArtworkState extends State<Artwork> {
             : Image.memory(
                 snapshot.data!,
                 fit: BoxFit.cover,
-                cacheWidth: widget.size > 100 ? 600 : 128,
+                cacheWidth: !widget.blurredBackground && widget.size > 100 ? 600 : 128,
                 errorBuilder: (_, error, stack) => placeholder(),
               ),
       ),

@@ -76,7 +76,7 @@ class LibraryController extends ChangeNotifier {
     }
     return _palettes.putIfAbsent(key, () async {
       try {
-        final bytes = await artwork(id);
+        final bytes = cachedArtwork(id) ?? await thumbnail(id, key.$2 ?? 0) ?? await artwork(id);
         if (bytes != null) return await artworkPalette(bytes);
       } catch (_) {}
       return <Color>[];
@@ -111,6 +111,7 @@ class LibraryController extends ChangeNotifier {
   );
 
   final _artwork = <String, Future<Uint8List?>>{};
+  int _imageEpoch = 0;
   final _artworkValues = <String, Uint8List>{};
 
   List<Track>? _indexedTracks;
@@ -134,10 +135,24 @@ class LibraryController extends ChangeNotifier {
 
   Future<Uint8List?> artwork(String id) {
     final key = _artworkKey(id);
+    final existing = _artwork.remove(key);
+    if (existing != null) {
+      _artwork[key] = existing;
+      final bytes = _artworkValues.remove(key);
+      if (bytes != null) _artworkValues[key] = bytes;
+      return existing;
+    }
+    final epoch = _imageEpoch;
     return _artwork.putIfAbsent(key, () async {
       try {
         final bytes = await files.artwork(id);
-        if (bytes != null && bytes.length <= 8 * 1024 * 1024) {
+        if (epoch != _imageEpoch) return bytes;
+        // A completed Future also owns its result, even outside the byte cache.
+        if (bytes != null && bytes.length > 8 * 1024 * 1024) {
+          _artwork.remove(key);
+          return bytes;
+        }
+        if (bytes != null) {
           _artworkValues[key] = bytes;
         }
         while (_artworkValues.length > 8 ||
@@ -151,14 +166,28 @@ class LibraryController extends ChangeNotifier {
           _artwork.remove(first);
         }
         while (_artwork.length > 16) {
-          _artwork.remove(_artwork.keys.first);
+          final oldest = _artwork.keys.first;
+          _artwork.remove(oldest);
+          _artworkValues.remove(oldest);
         }
         return bytes;
       } catch (_) {
-        _artwork.remove(key);
+        if (epoch == _imageEpoch) _artwork.remove(key);
         return null;
       }
     });
+  }
+
+  // In-flight reads may still serve visible widgets, but must not refill caches.
+  void releaseImageCaches() {
+    _imageEpoch++;
+    _artwork.clear();
+    _artworkValues.clear();
+    _palettes.clear();
+    _thumbnails.clear();
+    _thumbnailSizes.clear();
+    _thumbnailValues.clear();
+    _thumbnailBytes = 0;
   }
 
   final _thumbnails = <(String, int), Future<Uint8List?>>{};
@@ -251,8 +280,10 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<Uint8List?> _readThumbnail((String, int) key) async {
+    final epoch = _imageEpoch;
     try {
       final bytes = await _diskThumbnail(key);
+      if (epoch != _imageEpoch) return bytes;
       if (bytes != null) _thumbnailValues[key] = bytes;
       final size = bytes?.length ?? 0;
       _thumbnailSizes[key] = size;
@@ -266,7 +297,7 @@ class LibraryController extends ChangeNotifier {
       }
       return bytes;
     } catch (_) {
-      _thumbnails.remove(key);
+      if (epoch == _imageEpoch) _thumbnails.remove(key);
       return null;
     }
   }
@@ -830,16 +861,16 @@ class LibraryController extends ChangeNotifier {
     await persist();
   }
 
-  List<Track> playlistTracks(String name) {
-    final byId = {for (final track in tracks) track.id: track};
-    return [
-      for (final id in playlists[name] ?? <String>[])
-        if (byId[id] != null) byId[id]!,
-    ];
-  }
+  Iterable<Track> availablePlaylistTracks(String name) =>
+      (playlists[name] ?? const <String>[]).map(trackById).whereType<Track>();
+
+  List<Track> playlistTracks(String name) =>
+      availablePlaylistTracks(name).toList();
 
   int missingInPlaylist(String name) =>
-      (playlists[name]?.length ?? 0) - playlistTracks(name).length;
+      (playlists[name] ?? const <String>[])
+          .where((id) => trackById(id) == null)
+          .length;
 
   Future<void> removeFromPlaylist(String name, String id) async {
     if (automaticPlaylist(name)) return;

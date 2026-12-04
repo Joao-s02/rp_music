@@ -1,3 +1,5 @@
+> Documento histórico. El empaquetador mencionado aquí se retiró junto con el soporte de extensiones. Para reproducir estos ejemplos, consulta el código de la versión correspondiente.
+
 # Extensiones programables — API 2 / SDK experimental 0.1
 
 Motor publicado desde 0.3.0; fuentes/navegación genéricas desde 0.3.2+11, ampliadas en 0.3.3+12. [Índice de documentación](README.md). La API 1 declarativa continúa funcionando. No se incluyen extensiones instaladas en la app.
@@ -130,7 +132,7 @@ La sección 0.3.4 anterior conserva su fase de preparación; esa app se publicó
 - Portada para descargas: solo JPEG/PNG detectados por bytes, hasta 5 MiB/25 s; hasta tres redirecciones, verificando cada destino. Permisos/versión/propietario se comprueban antes y después de preparar el archivo. No se concede acceso a rutas arbitrarias.
 - Etiquetado del nuevo MP4/M4A en memoria: incluye portada y letra, conserva los bytes/posiciones del audio y no recodifica. Otro contenedor o un error de etiquetas conserva el audio original con aviso. No es un editor de originales locales ni garantiza todos los campos.
 
-La implementación específica de cualquier proveedor y sus pruebas permanecen exclusivamente en rp-music-extensions. Guía de uso: [0.3.5](USO-0.3.5.md).
+La implementación específica de cualquier proveedor y sus pruebas permanecen exclusivamente en rp-music-extensions. Guía de uso: [0.3.5](releases/USO-0.3.5.md).
 
 ## Exploración de colecciones — candidato local 0.3.7
 

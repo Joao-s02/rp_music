@@ -23,6 +23,10 @@ import 'lyrics/lyrics_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Bound decoded images separately from the compressed artwork cache.
+  if (Platform.isAndroid) {
+    PaintingBinding.instance.imageCache.maximumSizeBytes = 48 * 1024 * 1024;
+  }
   registerResourceLicenses();
   try {
     final directory = await getApplicationSupportDirectory();
