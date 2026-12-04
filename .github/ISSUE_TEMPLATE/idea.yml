@@ -1,0 +1,39 @@
+name: Proponer una mejora
+description: Describe una idea para RP Music.
+title: '[Mejora] '
+body:
+- type: markdown
+  attributes:
+    value: Busca reportes similares antes de continuar. Omite datos personales. Para problemas de seguridad usa
+      el [canal privado](https://github.com/Joao-s02/rp_music/security/advisories/new).
+- type: textarea
+  id: need
+  attributes:
+    label: ¿Qué te gustaría poder hacer?
+    placeholder: Cuéntanos una situación concreta.
+  validations:
+    required: true
+- type: textarea
+  id: proposal
+  attributes:
+    label: ¿Cómo te gustaría que funcionara?
+  validations:
+    required: true
+- type: dropdown
+  id: platform
+  attributes:
+    label: ¿Dónde sería útil?
+    options:
+    - Android y Windows
+    - Android
+    - Windows
+    - Sin preferencia
+  validations:
+    required: true
+- type: textarea
+  id: extra
+  attributes:
+    label: Alternativas, ejemplos o bocetos
+    placeholder: Puedes añadir referencias visuales sin información personal.
+  validations:
+    required: false

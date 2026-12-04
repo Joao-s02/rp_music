@@ -1,0 +1,65 @@
+name: Reportar un error
+description: Cuéntanos qué falló en Android o Windows.
+title: '[Error] '
+body:
+- type: markdown
+  attributes:
+    value: Busca reportes similares antes de continuar. Omite datos personales. Para problemas de seguridad usa
+      el [canal privado](https://github.com/Joao-s02/rp_music/security/advisories/new).
+- type: input
+  id: version
+  attributes:
+    label: Versión de RP Music
+    placeholder: Consulta Ajustes → Acerca de
+  validations:
+    required: true
+- type: dropdown
+  id: platform
+  attributes:
+    label: Plataforma
+    options:
+    - Android
+    - Windows
+    - Ambas
+  validations:
+    required: true
+- type: input
+  id: system
+  attributes:
+    label: Versión del sistema operativo
+    placeholder: Android 13 o Windows 11
+  validations:
+    required: true
+- type: input
+  id: device
+  attributes:
+    label: Modelo del dispositivo
+    placeholder: Evita números de serie e identificadores personales.
+  validations:
+    required: false
+- type: textarea
+  id: problem
+  attributes:
+    label: ¿Qué ocurrió?
+  validations:
+    required: true
+- type: textarea
+  id: steps
+  attributes:
+    label: Pasos para reproducirlo
+    placeholder: Si ocurre de forma intermitente, indica qué hacías cuando pasó.
+  validations:
+    required: true
+- type: textarea
+  id: expected
+  attributes:
+    label: ¿Qué esperabas que ocurriera?
+  validations:
+    required: true
+- type: textarea
+  id: extra
+  attributes:
+    label: Capturas, registros o contexto adicional
+    placeholder: Si afecta al audio, indica el formato y la salida utilizada. Oculta datos privados.
+  validations:
+    required: false

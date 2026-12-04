@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Comunicar un problema de seguridad en privado
+    url: https://github.com/Joao-s02/rp_music/security/advisories/new
+    about: Evita publicar datos sensibles en un issue.
