@@ -2,6 +2,103 @@ import 'package:flutter/material.dart';
 
 import '../themes/theme_library.dart';
 
+Iterable<String> settingsLabels(Iterable<Widget> widgets) sync* {
+  for (final widget in widgets) {
+    switch (widget) {
+      case SettingsSection():
+        yield widget.title;
+        yield* settingsLabels(widget.children);
+      case SettingsChoice<Object>():
+        yield widget.title;
+        yield* widget.options.values;
+      case ListTile(title: Text(:final data)) ||
+          SwitchListTile(title: Text(:final data)):
+        if (data != null) yield data;
+    }
+  }
+}
+
+class SearchableSettings extends StatefulWidget {
+  const SearchableSettings({super.key, required this.builder});
+  final List<Widget> Function(bool Function(String) matches) builder;
+  @override
+  State<SearchableSettings> createState() => _SearchableSettingsState();
+}
+
+class _SearchableSettingsState extends State<SearchableSettings> {
+  final query = TextEditingController();
+  bool editing = false;
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  String normalize(String value) => value
+      .toLowerCase()
+      .replaceAll('á', 'a')
+      .replaceAll('é', 'e')
+      .replaceAll('í', 'i')
+      .replaceAll('ó', 'o')
+      .replaceAll('ú', 'u')
+      .replaceAll('ü', 'u');
+  @override
+  Widget build(BuildContext context) {
+    final words = normalize(query.text.trim()).split(RegExp(r'\s+'));
+    final results = widget
+        .builder((text) => words.every(normalize(text).contains))
+        .where((item) => item is! SettingsSection || item.children.isNotEmpty)
+        .toList();
+    return SettingsList(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          // Avoid allocating an editable text connection on every visit.
+          child: !editing
+              ? Semantics(
+                  button: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => setState(() => editing = true),
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search_rounded),
+                      ),
+                      child: Text(
+                        'Buscar en ajustes',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : TextField(
+                  autofocus: true,
+                  controller: query,
+                  onChanged: (_) => setState(() {}),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: 'Buscar en ajustes',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: query.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Limpiar búsqueda',
+                            icon: const Icon(Icons.close),
+                            onPressed: () => setState(query.clear),
+                          ),
+                  ),
+                ),
+        ),
+        if (results.isEmpty)
+          const Center(child: Text('No se encontraron ajustes')),
+        ...results,
+      ],
+    );
+  }
+}
+
 class SettingsList extends StatelessWidget {
   const SettingsList({super.key, required this.children});
 
@@ -130,16 +227,7 @@ class SettingsIcon extends StatelessWidget {
         ),
       );
     }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.primaryContainer,
-        borderRadius: BorderRadius.circular(11),
-      ),
-      child: SizedBox.square(
-        dimension: 34,
-        child: Icon(icon, size: 19, color: colors.onPrimaryContainer),
-      ),
-    );
+    return Icon(icon, size: 24, color: colors.onSurfaceVariant);
   }
 }
 

@@ -239,14 +239,27 @@ class _LyricPhraseState extends State<LyricPhrase>
               ((position - start).inMicroseconds /
                       math.max(1, (stop - start).inMicroseconds))
                   .clamp(0.0, 1.0);
-          Widget sweep(String text, double progress) => ShaderMask(
-            blendMode: BlendMode.srcIn,
-            shaderCallback: (rect) => LinearGradient(
-              colors: [colors.primary, dimmed],
-              stops: [progress, progress],
-            ).createShader(rect),
-            child: Text(text, style: style, textAlign: textAlign),
-          );
+          Widget sweep(String text, double progress) {
+            // Only a partially sung word needs a composited gradient.
+            if (progress <= 0 || progress >= 1) {
+              return Text(
+                text,
+                style: style.copyWith(
+                  color: progress >= 1 ? colors.primary : dimmed,
+                ),
+                textAlign: textAlign,
+              );
+            }
+            return ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: (rect) => LinearGradient(
+                colors: [colors.primary, dimmed],
+                stops: [progress, progress],
+              ).createShader(rect),
+              child: Text(text, style: style, textAlign: textAlign),
+            );
+          }
+
           if (segments.isEmpty) {
             return sweep(
               line.text,

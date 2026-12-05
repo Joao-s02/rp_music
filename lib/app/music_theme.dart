@@ -171,7 +171,16 @@ ThemeData musicTheme(
               borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
             ),
           )
-        : null,
+        : BottomSheetThemeData(
+            backgroundColor: colors.surfaceContainerLow,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            showDragHandle: true,
+            dragHandleSize: const Size(36, 4),
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+            ),
+          ),
     dialogTheme: glass
         ? DialogThemeData(
             backgroundColor: dark
@@ -197,7 +206,21 @@ ThemeData musicTheme(
               fontWeight: FontWeight.w700,
             ),
           )
-        : null,
+        : AppBarThemeData(
+            backgroundColor: colors.surface,
+            foregroundColor: colors.onSurface,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            centerTitle: false,
+            iconTheme: IconThemeData(size: 23, color: colors.onSurface),
+            titleTextStyle: base.textTheme.titleLarge?.copyWith(
+              fontFamily: 'Plus Jakarta Sans',
+              fontSize: 21,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -.45,
+              color: colors.onSurface,
+            ),
+          ),
     actionIconTheme: glass
         ? ActionIconThemeData(
             backButtonIconBuilder: (_) =>
@@ -208,10 +231,18 @@ ThemeData musicTheme(
         !pureBlack && appearance?.images.containsKey('background') == true
         ? Colors.transparent
         : colors.surface,
-    listTileTheme: const ListTileThemeData(
+    iconTheme: base.iconTheme.copyWith(size: glass ? 24 : 23),
+    listTileTheme: ListTileThemeData(
+      horizontalTitleGap: glass ? null : 14,
+      minLeadingWidth: glass ? null : 28,
+      minVerticalPadding: glass ? null : 6,
       titleAlignment: ListTileTitleAlignment.center,
     ),
     textTheme: base.textTheme.copyWith(
+      titleMedium: base.textTheme.titleMedium?.copyWith(
+        fontWeight: glass ? null : FontWeight.w600,
+        letterSpacing: glass ? null : -.2,
+      ),
       headlineMedium: base.textTheme.headlineMedium?.copyWith(
         fontFamily: 'Plus Jakarta Sans',
         fontWeight: FontWeight.w700,

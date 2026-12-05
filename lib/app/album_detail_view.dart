@@ -463,7 +463,11 @@ class _AlbumDetailViewState extends State<AlbumDetailView> {
                                       tooltip: 'Favorito',
                                       visualDensity: VisualDensity.compact,
                                       onPressed: () {
-                                        widget.library.toggleFavorite(track.id);
+                                        toggleFavoriteWithUndo(
+                                          context,
+                                          widget.library,
+                                          track.id,
+                                        );
                                         setState(() {});
                                       },
                                       icon: Icon(

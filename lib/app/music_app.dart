@@ -1,4 +1,6 @@
 import 'mix_editor.dart';
+import 'slide_navigation.dart';
+import 'music_search.dart';
 import 'lyric_preview.dart';
 
 import 'package:flutter/services.dart' show MethodChannel;
@@ -80,6 +82,9 @@ class _MusicAppState extends State<MusicApp> with WidgetsBindingObserver {
   void didHaveMemoryPressure() {
     widget.library.releaseImageCaches();
   }
+
+  bool _visible = true;
+  Timer? _trimTimer;
   AppIcon _automaticIcon = AppIcon.automatic.resolve(DateTime.now());
 
   @override
@@ -90,6 +95,20 @@ class _MusicAppState extends State<MusicApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final visible =
+        state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive;
+    if (visible != _visible) {
+      setState(() => _visible = visible);
+      widget.audio.setVisualsActive(visible);
+      _trimTimer?.cancel();
+      if (!visible) {
+        _trimTimer = Timer(const Duration(seconds: 20), () {
+          widget.library.releaseImageCaches();
+          PaintingBinding.instance.imageCache.clear();
+        });
+      }
+    }
     if (state != AppLifecycleState.resumed) return;
     final icon = AppIcon.automatic.resolve(DateTime.now());
     if (icon != _automaticIcon) setState(() => _automaticIcon = icon);
@@ -98,6 +117,7 @@ class _MusicAppState extends State<MusicApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _trimTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -150,16 +170,25 @@ class _MusicAppState extends State<MusicApp> with WidgetsBindingObserver {
                             library.accentColor != 0
                         ? library.accentColor
                         : null);
-                final fromCover = trackId != null &&
+                final fromCover =
+                    trackId != null &&
                     cover.connectionState == ConnectionState.done &&
                     cover.hasData;
                 final key = (theme, accent, fromCover, library.amoled);
                 if (_themeKey != key) {
-                  _lightTheme = musicTheme(Brightness.light, accent,
-                      appearance: theme, fromArtwork: fromCover);
-                  _darkTheme = musicTheme(Brightness.dark, accent,
-                      appearance: theme, fromArtwork: fromCover,
-                      amoled: library.amoled);
+                  _lightTheme = musicTheme(
+                    Brightness.light,
+                    accent,
+                    appearance: theme,
+                    fromArtwork: fromCover,
+                  );
+                  _darkTheme = musicTheme(
+                    Brightness.dark,
+                    accent,
+                    appearance: theme,
+                    fromArtwork: fromCover,
+                    amoled: library.amoled,
+                  );
                   _themeKey = key;
                 }
                 return MaterialApp(
@@ -181,7 +210,10 @@ class _MusicAppState extends State<MusicApp> with WidgetsBindingObserver {
                         textHeightBehavior: const TextHeightBehavior(
                           leadingDistribution: TextLeadingDistribution.even,
                         ),
-                        child: ThemeBackdrop(child: child!),
+                        child: TickerMode(
+                          enabled: _visible,
+                          child: ThemeBackdrop(child: child!),
+                        ),
                       ),
                     ),
                   ),
@@ -239,20 +271,20 @@ class _MusicHomeState extends State<MusicHome>
 
   late final _categoryTransition = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 230),
+    duration: const Duration(milliseconds: 280),
     value: 1,
   );
   late final _categoryProgress = _categoryTransition.drive(
     CurveTween(curve: Curves.easeOutCubic),
   );
   late final _categoryOpacity = _categoryProgress.drive(
-    Tween(begin: .72, end: 1.0),
+    Tween(begin: .86, end: 1.0),
   );
   late final _categoryFromRight = _categoryProgress.drive(
-    Tween(begin: const Offset(.055, 0), end: Offset.zero),
+    Tween(begin: const Offset(.085, 0), end: Offset.zero),
   );
   late final _categoryFromLeft = _categoryProgress.drive(
-    Tween(begin: const Offset(-.055, 0), end: Offset.zero),
+    Tween(begin: const Offset(-.085, 0), end: Offset.zero),
   );
   bool _categoryForward = true;
 
@@ -275,7 +307,14 @@ class _MusicHomeState extends State<MusicHome>
   bool _showLibraryCount = false;
   bool _wasScanning = false;
 
+  bool _restoreWhenReady = false;
   void _watchLibraryScan() {
+    if (_restoreWhenReady && !library.loading) {
+      _restoreWhenReady = false;
+      if (categoryOrder.contains(library.lastView)) {
+        setState(() => view = library.lastView);
+      }
+    }
     if (_wasScanning == library.scanning) return;
     _wasScanning = library.scanning;
     _libraryCountTimer?.cancel();
@@ -288,20 +327,6 @@ class _MusicHomeState extends State<MusicHome>
   }
 
   StreamSubscription<String>? errors;
-  StreamSubscription? _coverWarmup;
-
-  Future<void> warmCover() async {
-    final id = audio.mediaItem.value?.id;
-    if (id == null) return;
-    final bytes = await library.artwork(id);
-    if (!mounted || audio.mediaItem.value?.id != id || bytes == null) return;
-    await precacheImage(
-      ResizeImage.resizeIfNeeded(600, null, MemoryImage(bytes)),
-      context,
-      onError: (Object error, StackTrace? stack) {},
-    );
-  }
-
   final search = TextEditingController();
   LibraryController get library => widget.library;
   MusicHandler get audio => widget.audio;
@@ -317,9 +342,10 @@ class _MusicHomeState extends State<MusicHome>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (categoryOrder.contains(library.lastView)) view = library.lastView;
+    _restoreWhenReady = library.loading;
     _wasScanning = _showLibraryCount = library.scanning;
     library.addListener(_watchLibraryScan);
-    _coverWarmup = audio.mediaItem.listen((_) => unawaited(warmCover()));
     errors = audio.errors.stream.listen((text) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -336,7 +362,6 @@ class _MusicHomeState extends State<MusicHome>
     library.removeListener(_watchLibraryScan);
     _navigationTimer?.cancel();
     _libraryCountTimer?.cancel();
-    _coverWarmup?.cancel();
     errors?.cancel();
     debounce?.cancel();
     search.dispose();
@@ -353,7 +378,31 @@ class _MusicHomeState extends State<MusicHome>
     }
   }
 
+  WeakReference<ScrollableState>? _lastScroll;
   void navigate(int value) => setState(() {
+    if (page == value) {
+      final scroll = _lastScroll?.target;
+      final position = scroll != null && scroll.mounted
+          ? scroll.position
+          : null;
+      if (position != null &&
+          position.hasPixels &&
+          position.hasContentDimensions) {
+        if (_fluidAnimations) {
+          position.animateTo(
+            position.minScrollExtent,
+            duration: const Duration(milliseconds: 320),
+            curve: Curves.easeOutCubic,
+          );
+        } else {
+          position.jumpTo(position.minScrollExtent);
+        }
+      }
+      hideNavigation = false;
+      _navigationTimer?.cancel();
+      return;
+    }
+    _lastScroll = null;
     _navigationTimer?.cancel();
     searchFocus.unfocus();
     hideNavigation = false;
@@ -378,6 +427,7 @@ class _MusicHomeState extends State<MusicHome>
       _tabTransition.value = 1;
       _categoryTransition.value = 1;
       page = 0;
+      library.rememberView(1);
       view = 1;
       group = track.albumKey;
       query = '';
@@ -395,8 +445,11 @@ class _MusicHomeState extends State<MusicHome>
     setState(() {
       _navigationTimer?.cancel();
       hideNavigation = false;
+      _lastScroll = null;
       searchExpanded = !searchExpanded;
+      if (searchExpanded) group = null;
       if (!searchExpanded) {
+        library.rememberSearch(search.text);
         debounce?.cancel();
         search.clear();
         query = '';
@@ -425,6 +478,7 @@ class _MusicHomeState extends State<MusicHome>
   }
 
   void selectGroup(String? value) => setState(() {
+    _lastScroll = null;
     _navigationTimer?.cancel();
     _categoryTransition.value = 1;
     group = value;
@@ -549,17 +603,6 @@ class _MusicHomeState extends State<MusicHome>
                                 ),
                                 child: Row(
                                   children: [
-                                    if (page == 0) ...[
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(
-                                          desktop ? 10 : 6,
-                                        ),
-                                        child: ThemeBrand(
-                                          size: desktop ? 36 : 24,
-                                        ),
-                                      ),
-                                      SizedBox(width: desktop ? 10 : 6),
-                                    ],
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment:
@@ -574,7 +617,7 @@ class _MusicHomeState extends State<MusicHome>
                                           else
                                             Text(
                                               page == 0
-                                                  ? 'RP Music'
+                                                  ? 'Biblioteca'
                                                   : labels[page],
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
@@ -602,8 +645,8 @@ class _MusicHomeState extends State<MusicHome>
                                       ),
                                     ),
                                     if (page == 0 &&
-                                        !showingPlaylists &&
-                                        !glass)
+                                        !glass &&
+                                        (!showingPlaylists || group == null))
                                       IconButton(
                                         tooltip: searchExpanded
                                             ? 'Cerrar búsqueda'
@@ -616,7 +659,9 @@ class _MusicHomeState extends State<MusicHome>
                                               ),
                                         onPressed: toggleSearch,
                                       ),
-                                    if (showingPlaylists && group == null) ...[
+                                    if (showingPlaylists &&
+                                        group == null &&
+                                        !searchExpanded) ...[
                                       playlistOrderingControls(),
                                       IconButton(
                                         tooltip: 'Nueva lista',
@@ -670,10 +715,22 @@ class _MusicHomeState extends State<MusicHome>
                         ],
                       ),
                     Expanded(
-                      child: NotificationListener<UserScrollNotification>(
-                        onNotification: desktop || page >= 3
-                            ? null
-                            : onContentScroll,
+                      child: NotificationListener<ScrollNotification>(
+                        onNotification: (event) {
+                          if (event.depth == 0 &&
+                              event.metrics.axis == Axis.vertical &&
+                              event.context != null) {
+                            final scroll = Scrollable.maybeOf(event.context!);
+                            if (scroll != null &&
+                                scroll != _lastScroll?.target) {
+                              _lastScroll = WeakReference(scroll);
+                            }
+                          }
+                          return !desktop &&
+                              page < 3 &&
+                              event is UserScrollNotification &&
+                              onContentScroll(event);
+                        },
                         child: ClipRect(
                           child: FadeTransition(
                             opacity: _fluidAnimations
@@ -705,7 +762,7 @@ class _MusicHomeState extends State<MusicHome>
                     if (glass &&
                         !showingAlbum &&
                         page == 0 &&
-                        !showingPlaylists)
+                        (!showingPlaylists || group == null))
                       if (searchExpanded)
                         TweenAnimationBuilder<double>(
                           tween: Tween(begin: 0, end: 1),
@@ -780,7 +837,7 @@ class _MusicHomeState extends State<MusicHome>
                                     Expanded(child: mini()),
                                     if (page == 0 &&
                                         !showingAlbum &&
-                                        !showingPlaylists &&
+                                        (!showingPlaylists || group == null) &&
                                         !searchExpanded) ...[
                                       const SizedBox(width: 6),
                                       GlassSurface(
@@ -798,7 +855,7 @@ class _MusicHomeState extends State<MusicHome>
                                     Expanded(child: mini()),
                                     if (page == 0 &&
                                         !showingAlbum &&
-                                        !showingPlaylists &&
+                                        (!showingPlaylists || group == null) &&
                                         !searchExpanded) ...[
                                       const SizedBox(width: 6),
                                       GlassSurface(
@@ -826,10 +883,7 @@ class _MusicHomeState extends State<MusicHome>
                             child: ExcludeSemantics(
                               excluding: hideNavigation,
                               child: GlassNavigation(
-                                child: NavigationBar(
-                                  labelBehavior:
-                                      NavigationDestinationLabelBehavior
-                                          .alwaysShow,
+                                child: SlideNavigation(
                                   selectedIndex: page,
                                   onDestinationSelected: navigate,
                                   destinations: [
@@ -859,7 +913,7 @@ class _MusicHomeState extends State<MusicHome>
         child: PlayerKeyboard(
           audio: audio,
           onEscape: dismissHome,
-          onSearch: page == 0 && !showingAlbum && !showingPlaylists
+          onSearch: page == 0 && !showingAlbum
               ? () {
                   if (searchExpanded) {
                     searchFocus.requestFocus();
@@ -917,6 +971,8 @@ class _MusicHomeState extends State<MusicHome>
     ),
   );
 
+  // Keep category IDs stable for group routing and playlist shortcuts.
+  static const categoryOrder = [0, 4, playlistsCategory, 1, 2, 3];
   static const libraryViews = [
     'Canciones',
     'Álbumes',
@@ -959,12 +1015,18 @@ class _MusicHomeState extends State<MusicHome>
         prefixIcon: ThemeIcon('search', Icons.search),
         hintText: 'Buscar en tu música',
       ),
+      textInputAction: TextInputAction.search,
+      onSubmitted: (value) {
+        debounce?.cancel();
+        library.rememberSearch(value);
+        setState(() => query = searchKey(value));
+      },
       onChanged: (value) {
         debounce?.cancel();
         debounce = Timer(const Duration(milliseconds: 180), () {
           if (mounted) {
             setState(() {
-              query = value.toLowerCase().trim();
+              query = searchKey(value);
               if (page == 0 && view != 1) {
                 group = null;
               }
@@ -973,7 +1035,7 @@ class _MusicHomeState extends State<MusicHome>
         });
       },
     );
-    final field = page == 0 && !showingPlaylists && searchExpanded
+    final field = page == 0 && searchExpanded
         ? Padding(
             key: const ValueKey('library-search'),
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
@@ -991,23 +1053,27 @@ class _MusicHomeState extends State<MusicHome>
     );
   }
 
-  void selectLibraryView(int value, {bool fromGesture = false}) {
+  void selectLibraryView(int value) {
     setState(() {
       _navigationTimer?.cancel();
       hideNavigation = false;
-      if (fromGesture && value != view && _fluidAnimations) {
-        _categoryForward = value > view;
+      if (value != view && _fluidAnimations) {
+        _categoryForward =
+            categoryOrder.indexOf(value) > categoryOrder.indexOf(view);
         _categoryTransition.forward(from: 0);
       } else {
         _categoryTransition.value = 1;
       }
-      if (value == playlistsCategory) {
+      if (searchExpanded) {
+        library.rememberSearch(search.text);
         debounce?.cancel();
         search.clear();
         searchFocus.unfocus();
         searchExpanded = false;
         query = '';
       }
+      _lastScroll = null;
+      library.rememberView(value);
       view = value;
       group = null;
     });
@@ -1033,7 +1099,7 @@ class _MusicHomeState extends State<MusicHome>
                     style: Theme.of(sheet).textTheme.titleMedium,
                   ),
                 ),
-                for (final (index, name) in libraryViews.indexed)
+                for (final index in categoryOrder)
                   ListTile(
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
@@ -1043,7 +1109,7 @@ class _MusicHomeState extends State<MusicHome>
                     selectedColor: colors.onPrimaryContainer,
                     leading: Icon(viewIcons[index]),
                     title: Text(
-                      name,
+                      libraryViews[index],
                       style: index == view
                           ? const TextStyle(fontWeight: FontWeight.w700)
                           : null,
@@ -1066,51 +1132,41 @@ class _MusicHomeState extends State<MusicHome>
       child: InkWell(
         borderRadius: BorderRadius.circular(24),
         onTap: openLibraryViewSelector,
-        child: Container(
+        child: SizedBox(
           height: 48,
-          alignment: Alignment.centerLeft,
-          child: Ink(
-            decoration: ShapeDecoration(
-              color: glassStyle
-                  ? Colors.transparent
-                  : Theme.of(context).colorScheme.primaryContainer,
-              shape: const StadiumBorder(),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    glassStyle
-                        ? Icons.keyboard_arrow_down_rounded
-                        : viewIcons[view],
-                    size: 18,
-                    color: glassStyle
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.onPrimaryContainer,
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: FittedBox(
-                      alignment: Alignment.centerLeft,
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        libraryViews[view],
-                        maxLines: 1,
-                        style: headerTextStyle?.copyWith(
-                          color: glassStyle
-                              ? Theme.of(context).colorScheme.onSurface
-                              : Theme.of(context)
-                                    .colorScheme
-                                    .onPrimaryContainer,
-                        ),
-                      ),
+          child: Row(
+            children: [
+              if (glassStyle)
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              if (glassStyle) const SizedBox(width: 6),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    libraryViews[view],
+                    maxLines: 1,
+                    style: headerTextStyle?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -.6,
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+              if (!glassStyle) ...[
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.expand_more_rounded,
+                  size: 22,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -1290,13 +1346,38 @@ class _MusicHomeState extends State<MusicHome>
   );
 
   bool matchesSearch(Track track) =>
-      '${track.title} ${track.artist} ${track.album} ${track.folder}'
-          .toLowerCase()
+      searchKey('${track.title} ${track.artist} ${track.album} ${track.folder}')
           .contains(query);
 
   Widget libraryView() {
     if (library.loading) {
       return empty('Abriendo tu biblioteca…', Icons.library_music_outlined);
+    }
+    if (searchExpanded) {
+      return MusicResults(
+        key: ValueKey(query),
+        library: library,
+        query: query,
+        repeat: (term) {
+          debounce?.cancel();
+          search.text = term;
+          setState(() => query = searchKey(term));
+        },
+        open: (category, key) {
+          toggleSearch();
+          selectLibraryView(category);
+          selectGroup(key);
+        },
+        play: (songs, index) {
+          library.rememberSearch(search.text);
+          searchFocus.unfocus();
+          audio.select(songs, index);
+        },
+        menu: (track) {
+          library.rememberSearch(search.text);
+          openTrackMenu(track, favorite: true);
+        },
+      );
     }
     if (!library.hasLibrary && !showingPlaylists) {
       return EmptyLibrary(
@@ -1363,9 +1444,9 @@ class _MusicHomeState extends State<MusicHome>
         final direction = _librarySwipeDistance.abs() >= 64
             ? _librarySwipeDistance
             : velocity;
-        final target = view + (direction < 0 ? 1 : -1);
-        if (target >= 0 && target < libraryViews.length) {
-          selectLibraryView(target, fromGesture: true);
+        final target = categoryOrder.indexOf(view) + (direction < 0 ? 1 : -1);
+        if (target >= 0 && target < categoryOrder.length) {
+          selectLibraryView(categoryOrder[target]);
         }
       },
       child: RefreshIndicator(
@@ -1543,7 +1624,7 @@ class _MusicHomeState extends State<MusicHome>
       case 'queue-end':
         enqueueTracks([track], next: false);
       case 'favorite':
-        library.toggleFavorite(track.id);
+        toggleFavoriteWithUndo(context, library, track.id);
       case 'playlist':
         addSongToPlaylists(track);
       case 'details':
@@ -1958,8 +2039,10 @@ class _MusicHomeState extends State<MusicHome>
             final colors = Theme.of(context).colorScheme;
             return ListTile(
               shape: libraryTileShape,
-              minTileHeight: 66,
-              tileColor: colors.surfaceContainerLow,
+              minTileHeight: glassStyle ? 66 : 60,
+              tileColor: glassStyle
+                  ? colors.surfaceContainerLow
+                  : Colors.transparent,
               selected: selected,
               selectedTileColor: colors.primaryContainer,
               selectedColor: colors.onPrimaryContainer,
@@ -2442,57 +2525,70 @@ class _MusicHomeState extends State<MusicHome>
   bool get glassStyle =>
       Theme.of(context).extension<MusicAppearance>()?.isGlass == true;
 
-  Widget settingsView() => SettingsList(
-    children: [
-      Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            leading: ProfileAvatar(
-              photo: library.profilePhoto,
-              radius: glassStyle ? 28 : 20,
-            ),
-            title: Text(
-              library.profileName.isEmpty ? 'Perfil' : library.profileName,
-            ),
-            subtitle: const Text('Personaliza tu perfil'),
-            minVerticalPadding: glassStyle ? 16 : null,
-            trailing: Icon(
-              Icons.chevron_right,
-              color: glassStyle ? Theme.of(context).colorScheme.primary : null,
-            ),
-            onTap: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(builder: (_) => ProfileView(library: library)),
+  Widget settingsView() => SearchableSettings(
+    builder: (matches) => [
+      if (matches('Perfil nombre foto avatar ${library.profileName}'))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: ProfileAvatar(
+                photo: library.profilePhoto,
+                radius: glassStyle ? 28 : 20,
+              ),
+              title: Text(
+                library.profileName.isEmpty ? 'Perfil' : library.profileName,
+              ),
+              subtitle: const Text('Personaliza tu perfil'),
+              minVerticalPadding: glassStyle ? 16 : null,
+              trailing: Icon(
+                Icons.chevron_right,
+                color: glassStyle
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
+              ),
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => ProfileView(library: library),
+                ),
+              ),
             ),
           ),
         ),
-      ),
       SettingsSection(
         overview: true,
         title: 'Preferencias',
         children: [
-          settingsDestination(
+          ...settingsDestination(
+            matches,
+            'preferencias escala tamaño icono liquid glass',
             'Apariencia',
             Icons.palette_outlined,
             'Temas, modo oscuro y vista de listas',
             appearanceSettings,
           ),
-          settingsDestination(
+          ...settingsDestination(
+            matches,
+            'preferencias crossfade gapless',
             'Reproducción',
             Icons.headphones_outlined,
             'Repetición, fundido y normalización',
             playbackSettings,
           ),
-          settingsDestination(
+          ...settingsDestination(
+            matches,
+            'preferencias permisos escaneo',
             'Biblioteca',
             Icons.library_music_outlined,
             'Carpeta de música y permisos',
             librarySettings,
           ),
           if (audio.listeningStats case final stats?)
-            settingsDestination(
+            ...settingsDestination(
+              matches,
+              'respaldo backup',
               'Copia de estadísticas',
               Icons.backup_outlined,
               'Guardar o restaurar tu historial de escucha',
@@ -2500,19 +2596,20 @@ class _MusicHomeState extends State<MusicHome>
             ),
         ],
       ),
-      SettingsSection(
-        title: 'Apoyar el proyecto',
-        children: [
-          ListTile(
-            leading: const SettingsIcon(Icons.star_outline_rounded),
-            title: const Text('Dar una estrella en GitHub'),
-            subtitle: const Text(
-              '¿Te gusta RP Music? Podés apoyar el proyecto con una estrella.',
+      if (matches('Apoyar el proyecto estrella GitHub'))
+        SettingsSection(
+          title: 'Apoyar el proyecto',
+          children: [
+            ListTile(
+              leading: const SettingsIcon(Icons.star_outline_rounded),
+              title: const Text('Dar una estrella en GitHub'),
+              subtitle: const Text(
+                '¿Te gusta RP Music? Podés apoyar el proyecto con una estrella.',
+              ),
+              onTap: () => AboutView.openRepository(context),
             ),
-            onTap: () => AboutView.openRepository(context),
-          ),
-        ],
-      ),
+          ],
+        ),
       if (Platform.isWindows ||
           Platform.isAndroid ||
           widget.notifications != null)
@@ -2521,14 +2618,18 @@ class _MusicHomeState extends State<MusicHome>
           title: 'Sistema',
           children: [
             if (Platform.isWindows || widget.notifications != null)
-              settingsDestination(
+              ...settingsDestination(
+                matches,
+                'sistema notificaciones batería',
                 'Reproducción en segundo plano',
                 Icons.play_circle_outline,
                 'Controles del sistema',
                 backgroundSettings,
               ),
             if (Platform.isAndroid)
-              settingsDestination(
+              ...settingsDestination(
+                matches,
+                'sistema',
                 'Pantalla de inicio',
                 Icons.widgets_outlined,
                 'Widget de reproducción',
@@ -2540,7 +2641,9 @@ class _MusicHomeState extends State<MusicHome>
         overview: true,
         title: 'Información',
         children: [
-          settingsDestination(
+          ...settingsDestination(
+            matches,
+            'información actualizaciones licencias',
             'Acerca de RP Music',
             Icons.info_outline,
             widget.updates == null
@@ -2560,33 +2663,57 @@ class _MusicHomeState extends State<MusicHome>
     ],
   );
 
-  Widget settingsDestination(
+  Iterable<Widget> settingsDestination(
+    bool Function(String) matches,
+    String aliases,
     String title,
     IconData icon,
     String subtitle,
     List<Widget> Function(BuildContext, StateSetter) controls,
-  ) => ListTile(
-    leading: SettingsIcon(icon),
-    title: Text(title),
-    subtitle: glassStyle ? null : Text(subtitle),
-    trailing: const Icon(Icons.chevron_right),
-    onTap: () => Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: Text(title)),
-          body: SafeArea(
-            child: ListenableBuilder(
-              listenable: library,
-              builder: (_, _) => StatefulBuilder(
-                builder: (context, redraw) =>
-                    SettingsList(children: controls(context, redraw)),
+  ) sync* {
+    String? hit;
+    if (!matches('')) {
+      // Read the same labels as the destination so new controls are searchable.
+      // These widgets are inspected only. The opened page builds live controls.
+      final labels = settingsLabels(controls(context, (_) {}));
+      for (final label in labels) {
+        if (matches(label)) {
+          hit = label;
+          break;
+        }
+      }
+      if (hit == null &&
+          !matches('$title $subtitle $aliases ${labels.join(" ")}')) {
+        return;
+      }
+    }
+    yield ListTile(
+      leading: SettingsIcon(icon),
+      title: Text(title),
+      subtitle: hit != null
+          ? Text(hit)
+          : glassStyle
+          ? null
+          : Text(subtitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: Text(title)),
+            body: SafeArea(
+              child: ListenableBuilder(
+                listenable: library,
+                builder: (_, _) => StatefulBuilder(
+                  builder: (context, redraw) =>
+                      SettingsList(children: controls(context, redraw)),
+                ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   List<Widget> appearanceSettings(BuildContext context, StateSetter redraw) => [
     SettingsSection(
@@ -3263,6 +3390,7 @@ class _PlayerPanelState extends State<PlayerPanel> {
                         ),
                   actions: [
                     PlayerOptions(
+                      library: library,
                       audio: audio,
                       onOpenAlbum: widget.onOpenAlbum,
                     ),
@@ -3270,7 +3398,11 @@ class _PlayerPanelState extends State<PlayerPanel> {
                   leading: IconButton(
                     tooltip: 'Cerrar reproductor',
                     onPressed: () => Navigator.pop(context),
-                    icon: const ThemeIcon('back', Icons.arrow_back),
+                    icon: ThemeIcon(
+                      'back',
+                      Icons.arrow_back,
+                      color: playerGlassInk(context),
+                    ),
                   ),
                 ),
                 body: SafeArea(
@@ -3429,7 +3561,11 @@ class _PlayerPanelState extends State<PlayerPanel> {
                             tooltip: 'Favorito',
                             onPressed: track == null
                                 ? null
-                                : () => library.toggleFavorite(track.id),
+                                : () => toggleFavoriteWithUndo(
+                                    context,
+                                    library,
+                                    track.id,
+                                  ),
                             icon: ThemeFavoriteIcon(
                               selected: library.favorites.contains(track?.id),
                             ),
@@ -3555,33 +3691,33 @@ class _PlayerBackdrop extends StatelessWidget {
       children: [
         ColoredBox(color: theme.colorScheme.surface),
         ExcludeSemantics(
-          child: RepaintBoundary(
-            child: StreamBuilder(
-              stream: audio.mediaItem.map((item) => item?.id).distinct(),
-              initialData: audio.mediaItem.value?.id,
-              builder: (_, current) => library.glassPalette
-                  ? FutureBuilder<List<Color>>(
-                      future: current.data == null
-                          ? null
-                          : library.coverPalette(current.data!),
-                      builder: (_, result) {
-                        final tones = result.data ?? [];
-                        return DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                ...tones,
-                                if (tones.isEmpty) theme.colorScheme.surface,
-                                theme.colorScheme.surface,
-                              ],
-                            ),
+          child: StreamBuilder(
+            stream: audio.mediaItem.map((item) => item?.id).distinct(),
+            initialData: audio.mediaItem.value?.id,
+            builder: (_, current) => library.glassPalette
+                ? FutureBuilder<List<Color>>(
+                    future: current.data == null
+                        ? null
+                        : library.coverPalette(current.data!),
+                    builder: (_, result) {
+                      final tones = result.data ?? [];
+                      return DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              ...tones,
+                              if (tones.isEmpty) theme.colorScheme.surface,
+                              theme.colorScheme.surface,
+                            ],
                           ),
-                        );
-                      },
-                    )
-                  : ClipRect(
+                        ),
+                      );
+                    },
+                  )
+                : RepaintBoundary(
+                    child: ClipRect(
                       child: ImageFiltered(
                         imageFilter: ImageFilter.blur(
                           sigmaX: 42,
@@ -3598,7 +3734,7 @@ class _PlayerBackdrop extends StatelessWidget {
                         ),
                       ),
                     ),
-            ),
+                  ),
           ),
         ),
         ColoredBox(
@@ -3608,6 +3744,14 @@ class _PlayerBackdrop extends StatelessWidget {
       ],
     );
   }
+}
+
+int artworkDecodeWidth(double logical, double density) {
+  final pixels = logical * density;
+  for (final width in const [64, 96, 128, 192, 256, 384, 600]) {
+    if (pixels <= width) return width;
+  }
+  return 600;
 }
 
 class Artwork extends StatefulWidget {
@@ -3687,14 +3831,25 @@ class _ArtworkState extends State<Artwork> {
             : useThumbnail
             ? widget.library.cachedThumbnail(widget.id!, stamp(widget.id!))
             : widget.library.cachedArtwork(widget.id),
-        builder: (context, snapshot) => snapshot.data == null
-            ? placeholder()
-            : Image.memory(
-                snapshot.data!,
-                fit: BoxFit.cover,
-                cacheWidth: !widget.blurredBackground && widget.size > 100 ? 600 : 128,
-                errorBuilder: (_, error, stack) => placeholder(),
-              ),
+        builder: (context, snapshot) {
+          final bytes = snapshot.data;
+          if (bytes == null) return placeholder();
+          final density = MediaQuery.devicePixelRatioOf(context);
+          Widget imageAt(double width) => Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            cacheWidth: widget.blurredBackground
+                ? 128
+                : artworkDecodeWidth(width, density),
+            errorBuilder: (_, _, _) => placeholder(),
+          );
+          if (widget.size.isFinite || widget.blurredBackground) {
+            return imageAt(widget.size);
+          }
+          return LayoutBuilder(
+            builder: (_, box) => imageAt(max(box.maxWidth, box.maxHeight)),
+          );
+        },
       ),
     ),
   );

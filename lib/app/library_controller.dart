@@ -25,7 +25,51 @@ const minInterfaceScalePercent = 85;
 const maxInterfaceScalePercent = 120;
 
 class LibraryController extends ChangeNotifier {
-  LibraryController(this.store, this.files, {this.applyNativeAppIcon});
+  LibraryController(
+    this.store,
+    this.files, {
+    this.applyNativeAppIcon,
+    this.navigationStore,
+  });
+  final LocalStore? navigationStore;
+  int lastView = 0;
+  final recentSearches = <String>[];
+  final lessOften = <String>{};
+  Future<void> saveNavigation() async {
+    final target = navigationStore;
+    if (target == null) return;
+    try {
+      await target.save({
+        'view': lastView,
+        'searches': List.of(recentSearches),
+      });
+    } catch (_) {
+      message = 'No se pudo guardar la navegación.';
+      notifyListeners();
+    }
+  }
+
+  void rememberView(int value) {
+    if (lastView == value) return;
+    lastView = value;
+    unawaited(saveNavigation());
+  }
+
+  void rememberSearch(String value) {
+    final text = value.trim();
+    if (text.isEmpty || recentSearches.firstOrNull == text) return;
+    recentSearches.removeWhere((s) => s.toLowerCase() == text.toLowerCase());
+    recentSearches.insert(0, text);
+    if (recentSearches.length > 10) recentSearches.removeLast();
+    unawaited(saveNavigation());
+  }
+
+  void clearSearches() {
+    recentSearches.clear();
+    unawaited(saveNavigation());
+    notifyListeners();
+  }
+
   final LocalStore store;
   final MusicFiles files;
   final Future<void> Function(AppIcon)? applyNativeAppIcon;
@@ -76,7 +120,10 @@ class LibraryController extends ChangeNotifier {
     }
     return _palettes.putIfAbsent(key, () async {
       try {
-        final bytes = cachedArtwork(id) ?? await thumbnail(id, key.$2 ?? 0) ?? await artwork(id);
+        final bytes =
+            cachedArtwork(id) ??
+            await thumbnail(id, key.$2 ?? 0) ??
+            await artwork(id);
         if (bytes != null) return await artworkPalette(bytes);
       } catch (_) {}
       return <Color>[];
@@ -408,6 +455,10 @@ class LibraryController extends ChangeNotifier {
       amoled = json['amoled'] == true;
       mixCollage = json['mixCollage'] as String? ?? 'mosaic';
       rotateMixCollage = json['rotateMixCollage'] == true;
+      lessOften.clear();
+      if (json['lessOften'] case final List ids) {
+        lessOften.addAll(ids.whereType<String>());
+      }
       final storedMix = json['dailyMix'];
       dailyMix = storedMix is Map<String, dynamic> ? storedMix : null;
       glassPalette = json['glassPalette'] == true;
@@ -448,6 +499,17 @@ class LibraryController extends ChangeNotifier {
     } on Exception {
       // An unreadable optional profile does not block the library.
     }
+    try {
+      final nav = await navigationStore?.load();
+      if (nav?['view'] case final int value) lastView = value;
+      if (nav?['searches'] case final List items) {
+        recentSearches
+          ..clear()
+          ..addAll(items.whereType<String>().take(10));
+      }
+    } catch (_) {
+      /* Optional navigation state must not block playback. */
+    }
     loading = false;
     notifyListeners();
   }
@@ -480,6 +542,7 @@ class LibraryController extends ChangeNotifier {
       'mixCollage': mixCollage,
       'rotateMixCollage': rotateMixCollage,
       'dailyMix': dailyMix,
+      'lessOften': lessOften.toList(),
       'artworkColors': artworkColors,
       'playlistGrid': playlistGrid,
       'animateTabChanges': animateTabChanges,
@@ -867,10 +930,9 @@ class LibraryController extends ChangeNotifier {
   List<Track> playlistTracks(String name) =>
       availablePlaylistTracks(name).toList();
 
-  int missingInPlaylist(String name) =>
-      (playlists[name] ?? const <String>[])
-          .where((id) => trackById(id) == null)
-          .length;
+  int missingInPlaylist(String name) => (playlists[name] ?? const <String>[])
+      .where((id) => trackById(id) == null)
+      .length;
 
   Future<void> removeFromPlaylist(String name, String id) async {
     if (automaticPlaylist(name)) return;

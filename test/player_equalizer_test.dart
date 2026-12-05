@@ -87,6 +87,9 @@ void main() {
     expect(audio.equalizerGains.skip(1), [0.0, 0.0]);
 
     final graph = find.byKey(const ValueKey('equalizer-graph'));
+    // The lazy list can discard the graph while editing the lower bands.
+    await tester.drag(find.byType(ListView), const Offset(0, 600));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(graph);
     final bounds = tester.getRect(graph);
     await tester.dragFrom(

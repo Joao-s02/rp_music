@@ -117,3 +117,11 @@ Define `RP_MUSIC_LIBMPV_DSP_DIR` con la ruta absoluta de la carpeta que contiene
 ## Mixer local (desarrollo 0.7.0)
 
 El módulo `native/rp_mixer` requiere Rust estable y Cargo. Para Windows usar el toolchain MSVC x64. Para Android instalar los destinos con `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android` y el subcomando con `cargo install cargo-ndk`. Gradle utiliza el NDK configurado en el proyecto. CMake y Gradle compilan e incluyen el módulo automáticamente. La primera compilación descarga las dependencias de Cargo. Las pruebas del detector se ejecutan con `cargo test --manifest-path native/rp_mixer/Cargo.toml`.
+
+## Fuentes incluidas desde 0.7.2
+
+Descarga el adjunto `RP-Music-<version>-source.zip` para obtener también las fuentes externas. GitHub genera otros dos archivos del repositorio sin estos complementos.
+
+Desde la raíz extraída, ejecuta `tar -xf sources/rp-mixer-crates.tar.gz -C sources`. Cada archivo .crate es un tar comprimido con gzip. Comprueba su SHA-256 con native/rp_mixer/Cargo.lock. Cargo puede descargarlos automáticamente o leerlos desde su caché del índice crates.io en CARGO_HOME/registry/cache. Para inspeccionar una dependencia, extrae su .crate con tar -xf.
+
+Ejecuta `tar -xf sources/libmpv-windows-20261110-1-sources.tar.xz -C sources` para consultar la receta y las fuentes del motor de Windows. Sigue también third_party/windows_audio/NOTICE.md. El ZIP contiene el código de la aplicación y estos complementos. Los SDK y las herramientas de compilación se instalan por separado.

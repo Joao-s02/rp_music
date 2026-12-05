@@ -24,15 +24,18 @@ import 'lyrics/lyrics_controller.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Bound decoded images separately from the compressed artwork cache.
-  if (Platform.isAndroid) {
-    PaintingBinding.instance.imageCache.maximumSizeBytes = 48 * 1024 * 1024;
-  }
+  PaintingBinding.instance.imageCache.maximumSizeBytes =
+      (Platform.isAndroid ? 48 : 64) * 1024 * 1024;
   registerResourceLicenses();
   try {
     final directory = await getApplicationSupportDirectory();
     final controller = LibraryController(
       LocalStore(Directory('${directory.path}/v2')),
       MusicFiles(),
+      navigationStore: LocalStore(
+        Directory('${directory.path}/v2'),
+        baseName: 'navigation',
+      ),
       applyNativeAppIcon: Platform.isAndroid || Platform.isWindows
           ? setNativeAppIcon
           : null,

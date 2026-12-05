@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../playback/equalizer_settings.dart';
@@ -649,7 +650,12 @@ class _EqualizerCurve extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_EqualizerCurve oldDelegate) => true;
+  bool shouldRepaint(_EqualizerCurve oldDelegate) =>
+      zero != oldDelegate.zero ||
+      curve != oldDelegate.curve ||
+      grid != oldDelegate.grid ||
+      !listEquals(positions, oldDelegate.positions) ||
+      !listEquals(levels, oldDelegate.levels);
 }
 
 enum _ProfileAction { export, remove }

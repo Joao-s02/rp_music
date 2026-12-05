@@ -467,6 +467,20 @@ class _PlaybackQueueState extends State<PlaybackQueue> {
   );
 }
 
+void toggleFavoriteWithUndo(
+  BuildContext context,
+  LibraryController library,
+  String id,
+) {
+  final removing = library.favorites.contains(id);
+  library.toggleFavorite(id);
+  if (removing) {
+    showQueueUndo(context, 'Quitada de favoritos', () {
+      if (!library.favorites.contains(id)) library.toggleFavorite(id);
+    });
+  }
+}
+
 void showQueueUndo(BuildContext context, String text, VoidCallback undo) {
   final messenger = ScaffoldMessenger.of(context);
   messenger.removeCurrentSnackBar();

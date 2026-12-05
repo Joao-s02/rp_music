@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../domain/daily_mix.dart';
 import '../playback/music_handler.dart';
 import 'library_controller.dart';
+import 'playback_queue.dart' show showQueueUndo;
 import 'now_playing_bars.dart';
 import 'music_app.dart' show Artwork;
 
@@ -83,16 +84,67 @@ class _DailyMixViewState extends State<DailyMixView>
       return const Center(child: CircularProgressIndicator());
     }
     final stats = widget.audio.listeningStats;
-    final mix = previous?.day == day
-        ? previous!
-        : DailyMix.generate(day, library.tracks, {
-            for (final listen in stats?.tracksFor(null) ?? [])
-              listen.id: listen.track.count,
-          }, previous: previous);
+    bool current() =>
+        library.dailyMix?['day'] == day &&
+        library.dailyMix?['algorithm'] == DailyMix.algorithm;
+    final variation = library.dailyMix?['variation'] is int
+        ? library.dailyMix!['variation'] as int
+        : 0;
+    DailyMix generate(int seed) => DailyMix.generate(
+      day,
+      library.tracks,
+      {
+        for (final entry in stats?.tracksFor(null) ?? [])
+          entry.id: entry.track.count,
+      },
+      previous: previous,
+      favorites: library.favorites,
+      lessOften: library.lessOften,
+      variation: seed,
+      recentListens: {
+        for (final entry
+            in stats?.tracksFor([
+                  for (var i = 0; i < 14; i++)
+                    DateTime(now.year, now.month, now.day - i),
+                ]) ??
+                [])
+          entry.id: entry.track.count,
+      },
+    );
+    final mix = current() ? previous! : generate(0);
+    void replace(DailyMix next, int seed) {
+      unawaited(library.saveDailyMix({...next.toJson(), 'variation': seed}));
+      if (mounted) setState(() {});
+    }
+
+    void regenerate() {
+      final seed = variation + 1;
+      final next = generate(seed);
+      // Even a tiny library can get a different opening track.
+      if (next.ids.length > 1 && next.ids.first == mix.ids.first) {
+        next.ids.add(next.ids.removeAt(0));
+      }
+      replace(next, seed);
+    }
+
+    void downrank(String id) {
+      if (!library.lessOften.add(id)) return;
+      regenerate();
+      final updated = library.dailyMix;
+      showQueueUndo(context, 'Aparecerá menos en tu mix', () {
+        library.lessOften.remove(id);
+        if (identical(updated, library.dailyMix)) {
+          replace(mix, variation);
+        } else {
+          unawaited(library.persist());
+        }
+      });
+    }
+
     final tracks = [for (final id in mix.ids) ?library.trackById(id)];
     if (mix.ids.isNotEmpty && mix != previous) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && DailyMix.fromJson(library.dailyMix)?.day != day) {
+        if (mounted && !current()) {
           unawaited(library.saveDailyMix(mix.toJson()));
         }
       });
@@ -101,16 +153,41 @@ class _DailyMixViewState extends State<DailyMixView>
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            mix.ids.isEmpty
-                ? 'Agrega canciones a tu biblioteca para escuchar tu mix diario.'
-                : 'Las canciones del mix de hoy ya no están disponibles en tu biblioteca.',
-            textAlign: TextAlign.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                mix.ids.isEmpty
+                    ? 'Agrega canciones a tu biblioteca para escuchar tu mix diario.'
+                    : 'Las canciones del mix de hoy ya no están disponibles en tu biblioteca.',
+                textAlign: TextAlign.center,
+              ),
+              if (library.tracks.isNotEmpty)
+                TextButton.icon(
+                  onPressed: library.scanning ? null : regenerate,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Regenerar mix'),
+                ),
+            ],
           ),
         ),
       );
     }
 
+    final artists = tracks
+        .map((t) => t.artist)
+        .where((name) => name.isNotEmpty && name != 'Artista desconocido')
+        .toSet()
+        .take(2)
+        .join(' y ');
+    final hasFavorites = tracks.any((t) => library.favorites.contains(t.id));
+    final description = artists.isEmpty
+        ? (hasFavorites
+              ? 'Una selección con tus favoritos.'
+              : 'Una selección de tu biblioteca para hoy.')
+        : hasFavorites
+        ? 'Tus favoritos y música de $artists.'
+        : 'Una selección para hoy con $artists.';
     final selectedStyle = MixCollageStyle.fromName(library.mixCollage);
     final style = library.rotateMixCollage
         ? MixCollageStyle.values[(day + selectedStyle.index) %
@@ -146,7 +223,7 @@ class _DailyMixViewState extends State<DailyMixView>
               ),
               const SizedBox(height: 4),
               Text(
-                '${tracks.length} canciones',
+                '${tracks.length} canciones · $description',
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: 16),
@@ -221,6 +298,41 @@ class _DailyMixViewState extends State<DailyMixView>
                     icon: const Icon(Icons.shuffle_rounded),
                   ),
                   IconButton.outlined(
+                    tooltip: 'Regenerar mix',
+                    onPressed: library.scanning ? null : regenerate,
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                  if (library.lessOften.isNotEmpty)
+                    IconButton.outlined(
+                      tooltip: 'Preferencias del mix',
+                      icon: const Icon(Icons.tune_rounded),
+                      onPressed: () async {
+                        final reset = await showDialog<bool>(
+                          context: context,
+                          builder: (dialog) => AlertDialog(
+                            title: const Text('Preferencias del mix'),
+                            content: Text(
+                              'Marcaste ${library.lessOften.length} canciones con «No me interesa». ¿Quieres volver a incluirlas con la frecuencia habitual?',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(dialog, false),
+                                child: const Text('Cancelar'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(dialog, true),
+                                child: const Text('Restablecer'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (reset == true && mounted) {
+                          library.lessOften.clear();
+                          regenerate();
+                        }
+                      },
+                    ),
+                  IconButton.outlined(
                     tooltip: 'Guardar como lista',
                     onPressed: () => widget.saveAsPlaylist(
                       '${mix.title} · ${now.day} ${_months[now.month - 1]}',
@@ -231,6 +343,11 @@ class _DailyMixViewState extends State<DailyMixView>
                 ],
               ),
               const SizedBox(height: 16),
+              Text(
+                'Mantén pulsada una canción para ajustar tus recomendaciones.',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
               for (final (index, track) in tracks.indexed)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
@@ -265,6 +382,23 @@ class _DailyMixViewState extends State<DailyMixView>
                               animate: library.animateTabChanges,
                             )
                           : null,
+                      onLongPress: () => showModalBottomSheet<void>(
+                        context: context,
+                        showDragHandle: true,
+                        builder: (sheet) => SafeArea(
+                          child: ListTile(
+                            leading: const Icon(Icons.thumb_down_outlined),
+                            title: const Text('No me interesa'),
+                            subtitle: const Text(
+                              'Mostrar menos esta canción y renovar el mix',
+                            ),
+                            onTap: () {
+                              Navigator.pop(sheet);
+                              downrank(track.id);
+                            },
+                          ),
+                        ),
+                      ),
                       onTap: () => play(index),
                     ),
                   ),

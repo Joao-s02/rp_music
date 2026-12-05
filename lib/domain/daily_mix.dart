@@ -3,7 +3,9 @@ import 'dart:math';
 import 'track.dart';
 
 class DailyMix {
-  const DailyMix(this.day, this.title, this.ids);
+  const DailyMix(this.day, this.title, this.ids, {this.recent = const {}});
+  final Map<String, int> recent;
+  static const algorithm = 3;
 
   final int day;
   final String title;
@@ -17,27 +19,48 @@ class DailyMix {
     if (json?['day'] case final int day) {
       if (json?['title'] case final String title) {
         if (json?['ids'] case final List ids) {
-          return DailyMix(day, title, ids.whereType<String>().toList());
+          final history = json?['recent'];
+          return DailyMix(
+            day,
+            title,
+            ids.whereType<String>().toList(),
+            recent: {
+              if (history is Map)
+                for (final entry in history.entries)
+                  if (entry.key is String && entry.value is int)
+                    entry.key as String: entry.value as int,
+            },
+          );
         }
       }
     }
     return null;
   }
 
-  Map<String, dynamic> toJson() => {'day': day, 'title': title, 'ids': ids};
+  Map<String, dynamic> toJson() => {
+    'day': day,
+    'title': title,
+    'ids': ids,
+    'recent': recent,
+    'algorithm': algorithm,
+  };
 
   static DailyMix generate(
     int day,
     Iterable<Track> tracks,
     Map<String, int> listens, {
     DailyMix? previous,
+    Set<String> favorites = const {},
+    Map<String, int> recentListens = const {},
+    Set<String> lessOften = const {},
+    int variation = 0,
   }) {
     final local = {
       for (final track in tracks)
         if (track.sourceId == null) track.id: track,
     };
     final ordered = local.values.toList()..sort((a, b) => a.id.compareTo(b.id));
-    final random = Random(day);
+    final random = Random(day + variation * 1000003);
     final themes = <String, List<Track>>{};
     const moods = {
       'Alegría': [
@@ -85,10 +108,26 @@ class DailyMix {
         }
       }
     }
+    // A narrow genre can otherwise force the same short playlist every day.
+    // Only restrict the pool when it includes enough of the listener's music.
+    double affinity(Track track) => min(
+      5.5,
+      log(1 + max(0, listens[track.id] ?? 0)) * 1.6 +
+          (favorites.contains(track.id) ? 4.0 : 0.0),
+    );
+    final taste = {
+      for (final track in ordered)
+        track.id: lessOften.contains(track.id)
+            ? 0.0
+            : affinity(track) +
+                  min(2.5, log(1 + max(0, recentListens[track.id] ?? 0)) * 1.4),
+    };
+    final total = taste.values.fold<double>(0, (a, b) => a + b);
     final eligible = [
       for (final entry in themes.entries)
-        if (entry.value.length >= 5 ||
-            (entry.value.length >= 3 && entry.value.length == ordered.length))
+        if (entry.value.length >= min(30, ordered.length) &&
+            entry.value.fold<double>(0, (sum, t) => sum + taste[t.id]!) >=
+                total * .65)
           entry,
     ]..sort((a, b) => a.key.compareTo(b.key));
     final alternatives = eligible
@@ -106,35 +145,63 @@ class DailyMix {
         ? 'Reggaetón'
         : picked.key[0].toUpperCase() + picked.key.substring(1);
     final pool = [...(picked?.value ?? ordered)];
-    pool.shuffle(random);
-    final yesterday = previous?.ids.toSet() ?? const <String>{};
-    final familiar = <Track>[], discovery = <Track>[];
+    // Keep only three days of local IDs. A previous snapshot may predate history.
+    final recent =
+        <String, int>{
+          ...?previous?.recent,
+          if (previous != null)
+            for (final id in previous.ids) id: previous.day,
+        }..removeWhere(
+          (id, last) => !local.containsKey(id) || last < day - 3 || last > day,
+        );
+    final scores = <String, double>{};
     for (final track in pool) {
-      ((listens[track.id] ?? 0) > 0 ? familiar : discovery).add(track);
+      final id = track.id;
+      final age = day - (recent[id] ?? day - 4);
+      final penalty = switch (age) {
+        0 || 1 => 5.0,
+        2 => 2.5,
+        3 => 1.0,
+        _ => 0.0,
+      };
+      // Rotate familiar songs against each other without displacing them
+      // en masse with unplayed tracks on the following day.
+      final rotation = taste[id]! >= 2 ? penalty * .55 : penalty;
+      scores[id] =
+          taste[id]! +
+          random.nextDouble() * 3 -
+          rotation -
+          (lessOften.contains(id) ? 14 : 0) -
+          (variation > 0 && (previous?.ids.contains(id) ?? false) ? 2 : 0);
     }
     final ids = <String>[];
     final artistCounts = <String, int>{};
-    while (ids.length < 20 && (familiar.isNotEmpty || discovery.isNotEmpty)) {
-      final playKnown =
-          familiar.isNotEmpty && (discovery.isEmpty || ids.length.isEven);
-      final candidates = playKnown ? familiar : discovery;
-      int score(Track track) =>
-          (artistCounts[Track.artistKey(track.artist)] ?? 0) * 3 +
-          (yesterday.contains(track.id) ? 2 : 0) -
-          (playKnown ? min(listens[track.id] ?? 0, 2) : 0);
+    final artists = {
+      for (final track in pool) track.id: Track.artistKey(track.artist),
+    };
+    double score(Track track) =>
+        scores[track.id]! - 1.25 * (artistCounts[artists[track.id]] ?? 0);
+    // Leave room for rotation even in a small collection.
+    final preferred = pool.where((t) => !lessOften.contains(t.id)).length;
+    final limit = min(
+      max(1, preferred),
+      min(20, max(5, (pool.length * .8).ceil())),
+    );
+    while (ids.length < limit && pool.isNotEmpty) {
       var best = 0;
-      for (var i = 1; i < candidates.length; i++) {
-        if (score(candidates[i]) < score(candidates[best])) best = i;
+      var high = score(pool.first);
+      for (var i = 1; i < pool.length; i++) {
+        final value = score(pool[i]);
+        if (value > high) {
+          best = i;
+          high = value;
+        }
       }
-      final track = candidates.removeAt(best);
+      final track = pool.removeAt(best);
       ids.add(track.id);
-      artistCounts.update(
-        Track.artistKey(track.artist),
-        (count) => count + 1,
-        ifAbsent: () => 1,
-      );
+      artistCounts.update(artists[track.id]!, (n) => n + 1, ifAbsent: () => 1);
     }
-    return DailyMix(day, title, ids);
+    return DailyMix(day, title, ids, recent: recent);
   }
 
   static bool _validGenre(String value) =>

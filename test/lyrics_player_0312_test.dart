@@ -72,6 +72,10 @@ void main() {
     testWidgets('reproductor fijo, gesto diagonal y volumen oculto $size', (
       tester,
     ) async {
+      const route = MethodChannel('rp_music/audio_output/route');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(route, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(route, null));
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -112,10 +116,16 @@ void main() {
       expect(find.byType(SingleChildScrollView), findsNothing);
       expect(find.byType(VolumeControl), findsNothing);
       expect(find.text('Archivo local'), findsNothing);
-      expect(find.text('Audio local'), findsOneWidget);
+      expect(find.byTooltip('Cambiar salida de audio'), findsOneWidget);
       final cover = find.byType(TrackSwipe);
       final bounds = tester.getRect(cover);
+      final navigator = Navigator.of(tester.element(cover));
       await tester.drag(cover, const Offset(0, -80));
+      // The queue opens on swipe and its playing indicator animates continuously.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(navigator.canPop(), isTrue);
+      navigator.pop();
       await tester.pumpAndSettle();
       expect(tester.getRect(cover), bounds);
       await tester.drag(cover, const Offset(-170, 35));

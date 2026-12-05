@@ -20,6 +20,12 @@ import 'song_transition.dart';
 import '../themes/theme_library.dart';
 import 'option_menu.dart';
 
+Color? playerGlassInk(BuildContext context) {
+  final theme = Theme.of(context);
+  if (theme.extension<MusicAppearance>()?.isGlass != true) return null;
+  return theme.brightness == Brightness.dark ? Colors.white : Colors.black87;
+}
+
 class ExpandedPlayer extends StatefulWidget {
   const ExpandedPlayer({
     super.key,
@@ -43,6 +49,22 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
   static const _outputChannel = MethodChannel('rp_music/audio_output');
 
   Future<void> showAudioOutput(String name) async {
+    if (Platform.isWindows && outputRoutes == null) {
+      try {
+        await Process.start('explorer.exe', [
+          'ms-settings:sound',
+        ], mode: ProcessStartMode.detached);
+      } on ProcessException {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Abre Sistema > Sonido para cambiar la salida.'),
+            ),
+          );
+        }
+      }
+      return;
+    }
     if (await _openOutputAction('show') || !mounted) return;
     final routes = await _availableOutputRoutes();
     if (!mounted) return;
@@ -123,23 +145,6 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
       '${ms ~/ 60000}:${(ms ~/ 1000 % 60).toString().padLeft(2, '0')}';
   double _verticalDrag = 0;
   void queue() => showPlaybackQueue(context, audio, library);
-  void volume() => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (context) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('Volumen', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            VolumeControl(audio: audio, library: library, showPercentage: true),
-          ],
-        ),
-      ),
-    ),
-  );
   @override
   Widget build(BuildContext context) => StreamBuilder<dynamic>(
     // Keep the route subscription above the layout that changes on rotation.
@@ -235,7 +240,11 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                         tooltip: 'Favorito',
                         onPressed: item == null || !local
                             ? null
-                            : () => library.toggleFavorite(item.id),
+                            : () => toggleFavoriteWithUndo(
+                                context,
+                                library,
+                                item.id,
+                              ),
                         icon: ThemeFavoriteIcon(
                           selected: library.favorites.contains(item?.id),
                         ),
@@ -432,21 +441,36 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                     'queue',
                     Icons.queue_music,
                     size: 18,
-                    color: colors.primary,
+                    color: playerGlassInk(context) ?? colors.primary,
                   ),
                   label: const Text('Cola'),
                   onPressed: queue,
                 ),
-                _PlayerAction(
-                  dense: dense,
-                  avatar: const ThemeIcon(
-                    'volume',
-                    Icons.volume_up_outlined,
-                    size: 20,
+                if (glass)
+                  _PlayerAction(
+                    dense: dense,
+                    avatar: Icon(
+                      icon,
+                      size: 20,
+                      color: playerGlassInk(context),
+                    ),
+                    label: Text(
+                      name.isEmpty ? 'Salida de audio' : name,
+                      style: TextStyle(color: playerGlassInk(context)),
+                    ),
+                    onPressed: () => showAudioOutput(name),
+                  )
+                else
+                  _PlayerAction(
+                    dense: dense,
+                    avatar: const ThemeIcon(
+                      'volume',
+                      Icons.volume_up_outlined,
+                      size: 20,
+                    ),
+                    label: const Text('Volumen'),
+                    onPressed: () => _showPlayerVolume(context, audio, library),
                   ),
-                  label: const Text('Volumen'),
-                  onPressed: volume,
-                ),
               ],
             );
             final timeline = StreamBuilder(
@@ -487,6 +511,18 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                             time(current),
                             style: theme.textTheme.labelMedium,
                           ),
+                          if (glass)
+                            Expanded(
+                              child: Text(
+                                track?.format ?? 'Audio',
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: playerGlassInk(context),
+                                ),
+                              ),
+                            ),
                           Text(time(total), style: theme.textTheme.labelMedium),
                         ],
                       ),
@@ -503,8 +539,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                         flex: 4,
                         child: Column(
                           children: [
-                            origin,
-                            const SizedBox(height: 8),
+                            if (!glass) ...[origin, const SizedBox(height: 8)],
                             Expanded(child: artwork),
                           ],
                         ),
@@ -514,7 +549,13 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                         flex: 6,
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [metadata, actions, timeline, controls],
+                          children: [
+                            metadata,
+                            if (!glass) actions,
+                            timeline,
+                            controls,
+                            if (glass) actions,
+                          ],
                         ),
                       ),
                     ],
@@ -522,8 +563,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      origin,
-                      const SizedBox(height: 8),
+                      if (!glass) ...[origin, const SizedBox(height: 8)],
                       if (widget.artworkFirst) Expanded(child: artwork),
                       const SizedBox(height: 8),
                       metadata,
@@ -533,6 +573,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                       if (!widget.artworkFirst) Expanded(child: artwork),
                       controls,
                       if (glass) actions,
+                      if (glass && !dense) SizedBox(height: height * .035),
                     ],
                   );
             return GestureDetector(
@@ -594,15 +635,43 @@ class _PlayerAction extends StatelessWidget {
   );
 }
 
+void _showPlayerVolume(
+  BuildContext context,
+  MusicHandler audio,
+  LibraryController library,
+) => showOptionSheet<void>(
+  context: context,
+  showDragHandle: true,
+  builder: (context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Volumen', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          VolumeControl(audio: audio, library: library, showPercentage: true),
+        ],
+      ),
+    ),
+  ),
+);
+
 class PlayerOptions extends StatelessWidget {
-  const PlayerOptions({super.key, required this.audio, this.onOpenAlbum});
+  const PlayerOptions({
+    super.key,
+    required this.audio,
+    this.library,
+    this.onOpenAlbum,
+  });
   final MusicHandler audio;
+  final LibraryController? library;
   final ValueChanged<Track>? onOpenAlbum;
 
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: 'Opciones del reproductor',
-    icon: const ThemeIcon('more', Icons.more_vert),
+    icon: ThemeIcon('more', Icons.more_vert, color: playerGlassInk(context)),
     onPressed: () async {
       final item = audio.mediaItem.value;
       final track = audio.tracks
@@ -629,6 +698,8 @@ class PlayerOptions extends StatelessWidget {
                     Icons.album_outlined,
                     track != null && onOpenAlbum != null,
                   ),
+                  if (library != null && playerGlassInk(context) != null)
+                    ('volume', 'Volumen', Icons.volume_up_outlined, true),
                   (
                     'eq',
                     'Ecualizador',
@@ -670,6 +741,8 @@ class PlayerOptions extends StatelessWidget {
         case 'album':
           onOpenAlbum!(track!);
           Navigator.pop(context);
+        case 'volume':
+          _showPlayerVolume(context, audio, library!);
         case 'eq':
           showPlayerEqualizer(context, audio);
         case 'details':

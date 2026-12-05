@@ -27,6 +27,14 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   final _durations = StreamController<Duration?>.broadcast();
   final _states = StreamController<PlayerState>.broadcast();
   final _volumes = StreamController<double>.broadcast();
+  // Only the visual playhead sleeps. Listening history and audio stay active.
+  bool _visualsActive = true;
+  void setVisualsActive(bool active) {
+    if (active == _visualsActive) return;
+    _visualsActive = active;
+    if (active && !_positions.isClosed) _positions.add(player.position);
+  }
+
   Stream<Duration> get positionStream => _positions.stream;
   Stream<Duration?> get durationStream => _durations.stream;
   Stream<PlayerState> get playerStateStream => _states.stream;
@@ -589,10 +597,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       }
       _crossfadeTimer?.cancel();
       _scheduledTick = interval;
-      _crossfadeTimer = Timer.periodic(
-        interval,
-        (_) => _tickCrossfade(),
-      );
+      _crossfadeTimer = Timer.periodic(interval, (_) => _tickCrossfade());
     } else {
       _crossfadeTimer?.cancel();
       _crossfadeTimer = null;
@@ -1283,7 +1288,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       ..add(
         player.positionStream.listen((position) {
           _recordListening(position);
-          _positions.add(position);
+          if (_visualsActive) _positions.add(position);
         }),
       )
       ..add(player.durationStream.listen(_durations.add))
