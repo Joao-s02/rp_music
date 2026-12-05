@@ -1,24 +1,24 @@
-# Cómo contribuir a RP Music
+# Contributing to RP Music
 
-Puedes ayudar probando una versión en tu dispositivo, mejorando la documentación o proponiendo cambios de código. Lee el [código de conducta](CODE_OF_CONDUCT.md) antes de participar.
+You can help by testing a release on your device, improving the documentation, or contributing code. Please read the [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
 
-## Errores e ideas
+## Report a bug or suggest a feature
 
-Busca primero en los [issues](https://github.com/Joao-s02/rp_music/issues). Si ya existe un reporte, añade los datos que ayuden a reproducirlo. Para un caso nuevo, [elige una plantilla](https://github.com/Joao-s02/rp_music/issues/new/choose).
+Search the [existing issues](https://github.com/Joao-s02/rp_music/issues) first. If someone has already reported the problem, add any details that could help reproduce it. For a new issue, [choose a template](https://github.com/Joao-s02/rp_music/issues/new/choose).
 
-Si el problema puede exponer datos o comprometer la aplicación, sigue la [política de seguridad](SECURITY.md). Evita publicar información privada.
+If the issue could expose data or compromise the app, follow the [security policy](SECURITY.md) to report it privately.
 
-## Cambios de código
+## Contribute code
 
-1. Para una función grande, comenta primero qué problema resuelve. RP Music está pensado para escuchar música local en Android y Windows sin depender de una cuenta.
-2. Crea un fork y una rama descriptiva desde `main` actualizada, por ejemplo `fix/orden-de-cola`.
-3. Consulta la [guía de compilación](docs/COMPILACION.md). La interfaz usa Flutter y Dart. El Mixer también usa Rust.
-4. Limita el cambio a un problema y añade una prueba cuando sea posible. Conserva las preferencias, listas y estadísticas existentes.
-5. Ejecuta las comprobaciones que correspondan y abre un pull request hacia `main`. Indica qué probaste, en qué plataforma y qué queda pendiente.
+1. For a major feature, discuss the problem it solves before starting. RP Music lets people listen to their local music on Android and Windows without an account.
+2. Fork the repository and create a descriptive branch from an up-to-date `main`, such as `fix/queue-order`.
+3. Follow the [build guide](docs/COMPILACION.md). The interface uses Flutter and Dart. The Mixer also uses Rust.
+4. Keep each change focused on one issue and add a test when possible. Preserve existing user preferences, playlists, and listening statistics.
+5. Run the relevant checks below and open a pull request targeting `main`. Describe what you tested, which platforms you used, and what still needs testing.
 
-### Comprobaciones locales
+### Local checks
 
-Desde la raíz del proyecto, con Flutter instalado, ejecuta:
+With Flutter installed, run these commands from the project root.
 
 ```sh
 flutter pub get
@@ -26,11 +26,17 @@ flutter analyze
 flutter test
 ```
 
-Si modificas el Mixer, ejecuta también `cargo test --locked --manifest-path native/rp_mixer/Cargo.toml`. Para cambios de reproducción, prueba pausas, saltos y segundo plano. Si cambias la interfaz, comprueba la legibilidad y adjunta capturas sin datos personales cuando ayuden.
+If you changed the Mixer, also run its Rust tests.
 
-## Antes de enviar
+```sh
+cargo test --locked --manifest-path native/rp_mixer/Cargo.toml
+```
 
-- Excluye claves, archivos de firma, compilaciones, bibliotecas musicales personales y configuraciones locales.
-- Aporta únicamente código y recursos que tengas derecho a compartir. El código propio se distribuye bajo [GPL-3.0-or-later](LICENSE).
-- Si incorporas dependencias, explica por qué y revisa los [avisos de terceros](THIRD_PARTY_NOTICES.md), la [distribución de fuentes](docs/DISTRIBUCION-FUENTE.md) y las [condiciones de la marca](BRANDING.md).
-- Deja la numeración, la firma y la publicación de versiones a cargo del responsable del proyecto.
+For playback changes, test pausing, skipping tracks, and background playback. For interface changes, check readability and include screenshots when useful. Remove personal information from screenshots before sharing them.
+
+## Before submitting
+
+- Exclude keys, signing files, build artifacts, personal music libraries, and local configuration files.
+- Only contribute code and assets you have the right to share. RP Music's own code is licensed under [GPL-3.0-or-later](LICENSE).
+- If you add a dependency, explain why and review the [third-party notices](THIRD_PARTY_NOTICES.md), [source distribution guide](docs/DISTRIBUCION-FUENTE.md), and [branding terms](BRANDING.md).
+- Leave version numbering, signing, and release publication to the project maintainer.
