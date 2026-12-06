@@ -10,11 +10,21 @@ Reproductor de música local, gratuito y de código abierto para **Android y Win
 
 [Descargar RP Music](https://github.com/Joao-s02/rp_music/releases/latest) · [Ver el tráiler](https://youtu.be/lobwRKtXv-M) · [Guía de uso](docs/USO.md) · [Novedades](https://github.com/Joao-s02/rp_music/releases)
 
+<br>
+
+<img src="docs/screenshots/rp-ES.webp" alt="RP Music en escritorio y móvil" width="820">
+
 </div>
 
 ---
 
 RP Music reproduce las canciones que ya tienes en tu teléfono o PC. Puedes preparar la transición entre dos pistas, seguir la letra mientras suena la música y descubrir qué artistas te acompañaron durante el año. Todo desde tu propia biblioteca, sin crear una cuenta ni depender de una conexión para escuchar.
+
+## Capturas
+
+| Reproductor y letras | Mixer y Mix diario | Estadísticas y RP Rewind |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/reproductor_letras_ES.webp" alt="Reproductor inmersivo y letras en vivo" width="260"> | <img src="docs/screenshots/mixer-mix-diario-ES.webp" alt="Mezclas suaves y Mix diario" width="260"> | <img src="docs/screenshots/estadisticas-RP-Rewind-ES.webp" alt="Estadísticas y RP Rewind" width="260"> |
 
 ## Descarga e instalación
 

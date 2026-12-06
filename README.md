@@ -10,11 +10,21 @@ A free, open-source local music player for **Android and Windows**.
 
 [Download RP Music](https://github.com/Joao-s02/rp_music/releases/latest) · [Watch the trailer](https://youtu.be/lobwRKtXv-M) · [User guide (Spanish)](docs/USO.md) · [Release notes](https://github.com/Joao-s02/rp_music/releases)
 
+<br>
+
+<img src="docs/screenshots/rp-EN.webp" alt="RP Music on desktop and mobile" width="820">
+
 </div>
 
 ---
 
 Play the music you already have on your phone or PC. Fine-tune the transition between two tracks, follow along with synced lyrics, and look back at the artists you listened to throughout the year. You can listen offline without an account.
+
+## Screenshots
+
+| Player & Synced Lyrics | Mixer & Daily Mix | Stats & RP Rewind |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/player-lyrics-EN.webp" alt="Immersive Player and Live Synced Lyrics" width="260"> | <img src="docs/screenshots/mixer-mix-EN.webp" alt="Smooth Mixes and Daily Mix" width="260"> | <img src="docs/screenshots/stats-Rewind-EN.webp" alt="Listening Stats and RP Rewind" width="260"> |
 
 ## Download and install
 
