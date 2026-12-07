@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../artists/artist_portraits.dart';
 import '../domain/track.dart';
+import '../l10n/l10n.dart';
 import '../playback/listening_stats.dart';
 import '../playback/music_handler.dart';
 import 'library_controller.dart';
@@ -15,7 +16,8 @@ import 'profile_view.dart';
 
 enum _Period { week, month, all }
 
-String _streakDays(int days) => days == 1 ? '1 día' : '$days días';
+String _streakDays(AppLocalizations l10n, int days) =>
+    days == 1 ? l10n.streakOneDay : l10n.streakManyDays(days);
 
 class StatisticsView extends StatefulWidget {
   const StatisticsView({
@@ -23,11 +25,13 @@ class StatisticsView extends StatefulWidget {
     required this.stats,
     required this.library,
     required this.audio,
+    this.onEditProfile,
   });
 
   final ListeningStats? stats;
   final LibraryController library;
   final MusicHandler audio;
+  final VoidCallback? onEditProfile;
 
   @override
   State<StatisticsView> createState() => _StatisticsViewState();
@@ -38,11 +42,12 @@ class _StatisticsViewState extends State<StatisticsView> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final data = widget.stats;
     final library = widget.library;
     final audio = widget.audio;
     if (data == null) {
-      return const Center(child: Text('Todavía no hay escuchas registradas.'));
+      return Center(child: Text(l10n.noListensYet));
     }
     return ListenableBuilder(
       listenable: data,
@@ -106,34 +111,44 @@ class _StatisticsViewState extends State<StatisticsView> {
             Card(
               margin: const EdgeInsets.only(bottom: 16),
               color: colors.primaryContainer,
+              clipBehavior: Clip.antiAlias,
               child: ListTile(
                 contentPadding: const EdgeInsets.all(16),
                 leading: ProfileAvatar(photo: library.profilePhoto, radius: 24),
                 title: Text(
                   library.profileName.isEmpty
-                      ? 'Bienvenido a tus estadísticas'
-                      : 'Bienvenido a tus estadísticas, ${library.profileName}',
+                      ? l10n.statsWelcome
+                      : l10n.statsWelcomeUser(library.profileName),
                   style: Theme.of(context).textTheme.titleLarge
                       ?.copyWith(color: colors.onPrimaryContainer),
                 ),
+                trailing: widget.onEditProfile == null
+                    ? null
+                    : IconButton(
+                        tooltip: l10n.editProfile,
+                        color: colors.onPrimaryContainer,
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: widget.onEditProfile,
+                      ),
+                onTap: widget.onEditProfile,
               ),
             ),
             SettingsSection(
-              title: 'Tiempo de reproducción',
+              title: l10n.playbackTimeSection,
               children: [
                 for (final (label, start, icon) in [
                   (
-                    'Hoy',
+                    l10n.today,
                     DateTime(now.year, now.month, now.day),
                     Icons.today_outlined,
                   ),
                   (
-                    'Esta semana',
+                    l10n.thisWeek,
                     DateTime(now.year, now.month, now.day - now.weekday + 1),
                     Icons.date_range_outlined,
                   ),
                   (
-                    'Este mes',
+                    l10n.thisMonth,
                     DateTime(now.year, now.month),
                     Icons.calendar_month_outlined,
                   ),
@@ -142,53 +157,52 @@ class _StatisticsViewState extends State<StatisticsView> {
                     leading: SettingsIcon(icon),
                     title: Text(label),
                     trailing: Text(
-                      _formatPlayback(data.playbackBetween(start, now)),
+                      _formatPlayback(l10n, data.playbackBetween(start, now)),
                     ),
                   ),
               ],
             ),
             SettingsSection(
-              title: 'Tu actividad',
+              title: l10n.yourActivitySection,
               children: [
                 SettingsChoice<_Period>(
                   icon: Icons.date_range_outlined,
-                  title: 'Periodo',
+                  title: l10n.period,
                   value: _period,
-                  options: const {
-                    _Period.week: 'Últimos 7 días',
-                    _Period.month: 'Últimos 30 días',
-                    _Period.all: 'Todo el historial',
+                  options: {
+                    _Period.week: l10n.last7Days,
+                    _Period.month: l10n.last30Days,
+                    _Period.all: l10n.allHistory,
                   },
                   onChanged: (period) => setState(() => _period = period),
                 ),
                 ListTile(
                   leading: const SettingsIcon(Icons.headphones_outlined),
-                  title: Text('$total escuchas'),
-                  subtitle: Text('${tracks.length} canciones diferentes'),
+                  title: Text(l10n.listensCount(total)),
+                  subtitle: Text(l10n.differentSongsCount(tracks.length)),
                 ),
                 ListTile(
                   leading: const SettingsIcon(
                     Icons.local_fire_department_outlined,
                   ),
-                  title: const Text('Racha actual'),
-                  trailing: Text(_streakDays(streaks.current)),
+                  title: Text(l10n.currentStreak),
+                  trailing: Text(_streakDays(l10n, streaks.current)),
                 ),
                 ListTile(
                   leading: const SettingsIcon(Icons.emoji_events_outlined),
-                  title: const Text('Racha más larga'),
-                  trailing: Text(_streakDays(streaks.longest)),
+                  title: Text(l10n.longestStreak),
+                  trailing: Text(_streakDays(l10n, streaks.longest)),
                 ),
               ],
             ),
             SettingsSection(
-              title: days == null ? 'Actividad por mes' : 'Actividad diaria',
+              title: days == null ? l10n.monthlyActivity : l10n.dailyActivity,
               children: [
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
-                      if (activity.isEmpty)
-                        const Text('Todavía no hay actividad registrada.'),
+                      if (activity.isEmpty) Text(l10n.noActivityYet),
                       for (final bucket in activity)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 5),
@@ -201,8 +215,9 @@ class _StatisticsViewState extends State<StatisticsView> {
                                   child: LinearProgressIndicator(
                                     value: bucket.count / peak,
                                     minHeight: 10,
-                                    semanticsLabel:
-                                        'Escuchas de ${bucket.label}',
+                                    semanticsLabel: l10n.listensForBucket(
+                                      bucket.label,
+                                    ),
                                     semanticsValue: '${bucket.count}',
                                     backgroundColor:
                                         colors.surfaceContainerHighest,
@@ -222,20 +237,14 @@ class _StatisticsViewState extends State<StatisticsView> {
             _ListeningHabits(data: data, days: days),
             RewindHistory(stats: data, library: library, now: now),
             SettingsSection(
-              title: 'Top 5 de canciones',
+              title: l10n.top5Songs,
               children: [
                 if (days != null && total > rankedTotal)
-                  const ListTile(
-                    subtitle: Text(
-                      'Las escuchas antiguas sin detalle diario aparecen en el ranking de Todo el historial.',
-                    ),
-                  ),
+                  ListTile(subtitle: Text(l10n.oldListensHistoryNote)),
                 if (tracks.isEmpty)
-                  const ListTile(
-                    title: Text('Todavía no hay escuchas registradas'),
-                    subtitle: Text(
-                      'Una canción cuenta al escuchar más de 30 segundos.',
-                    ),
+                  ListTile(
+                    title: Text(l10n.noListensRecorded),
+                    subtitle: Text(l10n.songCountThresholdNote),
                   ),
                 for (final (rank, item) in tracks.take(5).indexed)
                   ListTile(
@@ -263,12 +272,10 @@ class _StatisticsViewState extends State<StatisticsView> {
               ],
             ),
             SettingsSection(
-              title: 'Top 5 de artistas',
+              title: l10n.top5Artists,
               children: [
                 if (topArtists.isEmpty)
-                  const ListTile(
-                    title: Text('Todavía no hay artistas en este periodo.'),
-                  ),
+                  ListTile(title: Text(l10n.noArtistsInPeriod)),
                 for (final (rank, artist) in topArtists.take(5).indexed)
                   ListTile(
                     leading: _RankImage(
@@ -326,14 +333,20 @@ class _RankImage extends StatelessWidget {
   }
 }
 
-String _formatPlayback(Duration duration) {
+String _formatPlayback(AppLocalizations l10n, Duration duration) {
   if (duration.inHours > 0) {
-    return '${duration.inHours} h ${duration.inMinutes % 60} min';
+    return l10n.durationHoursMinutes(
+      duration.inHours,
+      duration.inMinutes % 60,
+    );
   }
   if (duration.inMinutes > 0) {
-    return '${duration.inMinutes} min ${duration.inSeconds % 60} s';
+    return l10n.durationMinutesSeconds(
+      duration.inMinutes,
+      duration.inSeconds % 60,
+    );
   }
-  return '${duration.inSeconds} s';
+  return l10n.durationSeconds(duration.inSeconds);
 }
 
 class _ListeningHabits extends StatelessWidget {
@@ -342,34 +355,41 @@ class _ListeningHabits extends StatelessWidget {
   final ListeningStats data;
   final List<DateTime>? days;
 
-  static const _shortDays = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
-  static const _days = [
-    'Lunes',
-    'Martes',
-    'Miércoles',
-    'Jueves',
-    'Viernes',
-    'Sábado',
-    'Domingo',
-  ];
-
   String _date(DateTime day) => '${day.day}/${day.month}/${day.year}';
 
-  String _time(int ms) => _formatPlayback(Duration(milliseconds: ms));
+  String _time(AppLocalizations l10n, int ms) =>
+      _formatPlayback(l10n, Duration(milliseconds: ms));
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final shortDays = [
+      l10n.weekdayMonShort,
+      l10n.weekdayTueShort,
+      l10n.weekdayWedShort,
+      l10n.weekdayThuShort,
+      l10n.weekdayFriShort,
+      l10n.weekdaySatShort,
+      l10n.weekdaySunShort,
+    ];
+    final weekdayNames = [
+      l10n.weekdayMon,
+      l10n.weekdayTue,
+      l10n.weekdayWed,
+      l10n.weekdayThu,
+      l10n.weekdayFri,
+      l10n.weekdaySat,
+      l10n.weekdaySun,
+    ];
     final habits = data.habitsFor(days);
     final peak = habits.weekdays.reduce(math.max);
     final favorite = habits.weekdays.indexOf(peak);
     final colors = Theme.of(context).colorScheme;
     return SettingsSection(
-      title: 'Hábitos de escucha',
+      title: l10n.listeningHabits,
       children: [
         if (peak == 0)
-          const ListTile(
-            title: Text('Todavía no hay tiempo de escucha registrado'),
-          )
+          ListTile(title: Text(l10n.noListeningTimeYet))
         else ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 16, 12, 10),
@@ -379,9 +399,9 @@ class _ListeningHabits extends StatelessWidget {
                 for (final (index, ms) in habits.weekdays.indexed)
                   Expanded(
                     child: Tooltip(
-                      message: '${_days[index]} · ${_time(ms)}',
+                      message: '${weekdayNames[index]} · ${_time(l10n, ms)}',
                       child: Semantics(
-                        label: '${_days[index]}, ${_time(ms)}',
+                        label: '${weekdayNames[index]}, ${_time(l10n, ms)}',
                         excludeSemantics: true,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -405,7 +425,7 @@ class _ListeningHabits extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              FittedBox(child: Text(_shortDays[index])),
+                              FittedBox(child: Text(shortDays[index])),
                             ],
                           ),
                         ),
@@ -417,19 +437,19 @@ class _ListeningHabits extends StatelessWidget {
           ),
           ListTile(
             leading: const SettingsIcon(Icons.calendar_today_outlined),
-            title: const Text('Día favorito'),
-            subtitle: Text(_days[favorite]),
+            title: Text(l10n.favoriteDay),
+            subtitle: Text(weekdayNames[favorite]),
           ),
           if (habits.peakDay case final day?)
             ListTile(
               leading: const SettingsIcon(Icons.bolt_outlined),
-              title: const Text('Tu día más intenso'),
-              subtitle: Text('${_date(day)} · ${_time(habits.peakMs)}'),
+              title: Text(l10n.mostIntenseDay),
+              subtitle: Text('${_date(day)} · ${_time(l10n, habits.peakMs)}'),
             ),
           ListTile(
             leading: const SettingsIcon(Icons.schedule_outlined),
-            title: const Text('Promedio por día de escucha'),
-            subtitle: Text(_time(habits.averageMs)),
+            title: Text(l10n.averagePerListeningDay),
+            subtitle: Text(_time(l10n, habits.averageMs)),
           ),
         ],
         if (habits.replay case final replay?)

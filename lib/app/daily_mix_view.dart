@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../domain/daily_mix.dart';
+import '../l10n/l10n.dart';
 import '../playback/music_handler.dart';
 import 'library_controller.dart';
 import 'playback_queue.dart' show showQueueUndo;
@@ -18,6 +19,13 @@ enum MixCollageStyle {
 
   const MixCollageStyle(this.label);
   final String label;
+
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+    MixCollageStyle.mosaic => l10n.collageMosaic,
+    MixCollageStyle.orbit => l10n.collageOrbit,
+    MixCollageStyle.cutouts => l10n.collageCutouts,
+    MixCollageStyle.fan => l10n.collageFan,
+  };
 
   static MixCollageStyle fromName(String name) =>
       values.where((style) => style.name == name).firstOrNull ?? mosaic;
@@ -76,6 +84,7 @@ class _DailyMixViewState extends State<DailyMixView>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final library = widget.library;
     final now = DateTime.now();
     final day = DailyMix.dayFor(now);
@@ -131,7 +140,7 @@ class _DailyMixViewState extends State<DailyMixView>
       if (!library.lessOften.add(id)) return;
       regenerate();
       final updated = library.dailyMix;
-      showQueueUndo(context, 'Aparecerá menos en tu mix', () {
+      showQueueUndo(context, l10n.appearLessInMix, () {
         library.lessOften.remove(id);
         if (identical(updated, library.dailyMix)) {
           replace(mix, variation);
@@ -158,15 +167,15 @@ class _DailyMixViewState extends State<DailyMixView>
             children: [
               Text(
                 mix.ids.isEmpty
-                    ? 'Agrega canciones a tu biblioteca para escuchar tu mix diario.'
-                    : 'Las canciones del mix de hoy ya no están disponibles en tu biblioteca.',
+                    ? l10n.dailyMixAddSongs
+                    : l10n.dailyMixUnavailable,
                 textAlign: TextAlign.center,
               ),
               if (library.tracks.isNotEmpty)
                 TextButton.icon(
                   onPressed: library.scanning ? null : regenerate,
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Regenerar mix'),
+                  label: Text(l10n.regenerateMix),
                 ),
             ],
           ),
@@ -179,15 +188,15 @@ class _DailyMixViewState extends State<DailyMixView>
         .where((name) => name.isNotEmpty && name != 'Artista desconocido')
         .toSet()
         .take(2)
-        .join(' y ');
+        .join(l10n.joinAnd);
     final hasFavorites = tracks.any((t) => library.favorites.contains(t.id));
     final description = artists.isEmpty
         ? (hasFavorites
-              ? 'Una selección con tus favoritos.'
-              : 'Una selección de tu biblioteca para hoy.')
+              ? l10n.dailyMixFavsOnly
+              : l10n.dailyMixSelectionToday)
         : hasFavorites
-        ? 'Tus favoritos y música de $artists.'
-        : 'Una selección para hoy con $artists.';
+        ? l10n.dailyMixFavsAndArtists(artists)
+        : l10n.dailyMixTodayWithArtists(artists);
     final selectedStyle = MixCollageStyle.fromName(library.mixCollage);
     final style = library.rotateMixCollage
         ? MixCollageStyle.values[(day + selectedStyle.index) %
@@ -218,12 +227,12 @@ class _DailyMixViewState extends State<DailyMixView>
               Text(
                 mix.title == 'Redescubre tu biblioteca'
                     ? mix.title
-                    : 'Hoy tu mix es ${mix.title}',
+                    : l10n.todayYourMixIs(mix.title),
                 style: theme.textTheme.headlineMedium,
               ),
               const SizedBox(height: 4),
               Text(
-                '${tracks.length} canciones · $description',
+                l10n.mixSongsAndDescription(tracks.length, description),
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: 16),
@@ -237,7 +246,7 @@ class _DailyMixViewState extends State<DailyMixView>
                       final track = tracks[index];
                       final selected = item.data == track.id;
                       return Tooltip(
-                        message: 'Reproducir ${track.title}',
+                        message: l10n.playTrackTitle(track.title),
                         child: Material(
                           color: theme.colorScheme.surfaceContainerHigh,
                           child: Stack(
@@ -283,12 +292,12 @@ class _DailyMixViewState extends State<DailyMixView>
                 runSpacing: 8,
                 children: [
                   IconButton.filled(
-                    tooltip: 'Reproducir mix',
+                    tooltip: l10n.playMix,
                     onPressed: () => play(0),
                     icon: const Icon(Icons.play_arrow_rounded),
                   ),
                   IconButton.filledTonal(
-                    tooltip: 'Reproducir mix en aleatorio',
+                    tooltip: l10n.playMixShuffle,
                     onPressed: tracks.length < 2
                         ? null
                         : () => play(
@@ -298,30 +307,32 @@ class _DailyMixViewState extends State<DailyMixView>
                     icon: const Icon(Icons.shuffle_rounded),
                   ),
                   IconButton.outlined(
-                    tooltip: 'Regenerar mix',
+                    tooltip: l10n.regenerateMix,
                     onPressed: library.scanning ? null : regenerate,
                     icon: const Icon(Icons.refresh_rounded),
                   ),
                   if (library.lessOften.isNotEmpty)
                     IconButton.outlined(
-                      tooltip: 'Preferencias del mix',
+                      tooltip: l10n.mixPreferences,
                       icon: const Icon(Icons.tune_rounded),
                       onPressed: () async {
                         final reset = await showDialog<bool>(
                           context: context,
                           builder: (dialog) => AlertDialog(
-                            title: const Text('Preferencias del mix'),
+                            title: Text(l10n.mixPreferences),
                             content: Text(
-                              'Marcaste ${library.lessOften.length} canciones con «No me interesa». ¿Quieres volver a incluirlas con la frecuencia habitual?',
+                              l10n.mixResetDislikedPrompt(
+                                library.lessOften.length,
+                              ),
                             ),
                             actions: [
                               TextButton(
                                 onPressed: () => Navigator.pop(dialog, false),
-                                child: const Text('Cancelar'),
+                                child: Text(l10n.cancel),
                               ),
                               TextButton(
                                 onPressed: () => Navigator.pop(dialog, true),
-                                child: const Text('Restablecer'),
+                                child: Text(l10n.resetAction),
                               ),
                             ],
                           ),
@@ -333,18 +344,34 @@ class _DailyMixViewState extends State<DailyMixView>
                       },
                     ),
                   IconButton.outlined(
-                    tooltip: 'Guardar como lista',
-                    onPressed: () => widget.saveAsPlaylist(
-                      '${mix.title} · ${now.day} ${_months[now.month - 1]}',
-                      tracks.map((track) => track.id).toList(),
-                    ),
+                    tooltip: l10n.saveAsPlaylist,
+                    onPressed: () {
+                      final months = [
+                        l10n.monthJanShort,
+                        l10n.monthFebShort,
+                        l10n.monthMarShort,
+                        l10n.monthAprShort,
+                        l10n.monthMayShort,
+                        l10n.monthJunShort,
+                        l10n.monthJulShort,
+                        l10n.monthAugShort,
+                        l10n.monthSepShort,
+                        l10n.monthOctShort,
+                        l10n.monthNovShort,
+                        l10n.monthDecShort,
+                      ];
+                      widget.saveAsPlaylist(
+                        '${mix.title} · ${now.day} ${months[now.month - 1]}',
+                        tracks.map((track) => track.id).toList(),
+                      );
+                    },
                     icon: const Icon(Icons.playlist_add_rounded),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
               Text(
-                'Mantén pulsada una canción para ajustar tus recomendaciones.',
+                l10n.holdSongForRecommendations,
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
@@ -388,10 +415,8 @@ class _DailyMixViewState extends State<DailyMixView>
                         builder: (sheet) => SafeArea(
                           child: ListTile(
                             leading: const Icon(Icons.thumb_down_outlined),
-                            title: const Text('No me interesa'),
-                            subtitle: const Text(
-                              'Mostrar menos esta canción y renovar el mix',
-                            ),
+                            title: Text(l10n.notInterested),
+                            subtitle: Text(l10n.notInterestedSubtitle),
                             onTap: () {
                               Navigator.pop(sheet);
                               downrank(track.id);
@@ -409,21 +434,6 @@ class _DailyMixViewState extends State<DailyMixView>
       ),
     );
   }
-
-  static const _months = [
-    'ene',
-    'feb',
-    'mar',
-    'abr',
-    'may',
-    'jun',
-    'jul',
-    'ago',
-    'sep',
-    'oct',
-    'nov',
-    'dic',
-  ];
 }
 
 class MixCollage extends StatelessWidget {
@@ -549,6 +559,7 @@ Future<void> chooseMixCollage(
   BuildContext context,
   LibraryController library,
 ) async {
+  final l10n = context.l10n;
   final selected = MixCollageStyle.fromName(library.mixCollage);
   final choice = await showModalBottomSheet<MixCollageStyle>(
     context: context,
@@ -564,7 +575,7 @@ Future<void> chooseMixCollage(
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                'Estilo del collage',
+                l10n.collageStyle,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
@@ -588,7 +599,7 @@ Future<void> chooseMixCollage(
                       ),
                     ),
                   ),
-                  title: Text(style.label),
+                  title: Text(style.localizedLabel(l10n)),
                   trailing: selected == style
                       ? const Icon(Icons.check_rounded)
                       : null,

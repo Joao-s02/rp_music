@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:crypto/crypto.dart';
 
 import '../domain/lyrics.dart';
+import '../l10n/l10n.dart';
 import '../playback/music_handler.dart';
 import '../lyrics/lyrics_controller.dart';
 import 'lyric_stage.dart';
@@ -92,7 +93,7 @@ class _LyricsViewState extends State<LyricsView> {
       setLyrics(text.isEmpty ? null : Lyrics.parse(text));
     } catch (_) {
       if (mounted && current == generation) {
-        setState(() => error = 'No se pudo leer la letra guardada.');
+        setState(() => error = context.l10n.lyricsReadFailed);
       }
     }
   }
@@ -122,19 +123,19 @@ class _LyricsViewState extends State<LyricsView> {
       );
       if (picked == null || !mounted || current != generation) return;
       final length = await picked.length();
+      if (!mounted) return;
+      final l10n = context.l10n;
       if (length == null || length > 262144) {
-        throw const FormatException(
-          'El archivo supera 256 KB o no se pudo leer.',
-        );
+        throw FormatException(l10n.lyricsFileTooLargeOrUnreadable);
       }
       final bytes = await picked.readAsBytes();
       if (bytes.length > 262144) {
-        throw const FormatException('El archivo supera 256 KB.');
+        throw FormatException(l10n.lyricsFileTooLarge);
       }
       final text = utf8.decode(bytes).replaceFirst('\ufeff', '');
       final value = Lyrics.parse(text);
       if (text.trim().isEmpty) {
-        throw const FormatException('El archivo está vacío.');
+        throw FormatException(l10n.lyricsFileEmpty);
       }
       if (!mounted || current != generation || !canImport) return;
       if (widget.controller != null) {
@@ -153,7 +154,7 @@ class _LyricsViewState extends State<LyricsView> {
         setState(
           () => error = e is FormatException
               ? e.message.toString()
-              : 'No se pudo importar la letra.',
+              : context.l10n.lyricsImportFailed,
         );
       }
     }
@@ -177,7 +178,7 @@ class _LyricsViewState extends State<LyricsView> {
   }
 
   Widget lockButton() => IconButton(
-    tooltip: locked ? 'Desbloquear letra' : 'Bloquear letra',
+    tooltip: locked ? context.l10n.unlockLyrics : context.l10n.lockLyrics,
     isSelected: locked,
     icon: const Icon(Icons.lock_open_rounded),
     selectedIcon: const Icon(Icons.lock_rounded),
@@ -317,7 +318,7 @@ class _LyricsViewState extends State<LyricsView> {
                   active = -2;
                 }),
                 icon: const Icon(Icons.my_location),
-                label: const Text('Seguir canción'),
+                label: Text(context.l10n.followSong),
               ),
             ),
           ),
@@ -351,18 +352,19 @@ class _LyricsViewState extends State<LyricsView> {
           });
         }
       }
+      final l10n = context.l10n;
       final timed = lyrics?.lines.isNotEmpty == true;
       final toolbar = AppBar(
         primary: false,
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
-        title: const Text('Letras'),
+        title: Text(l10n.lyrics),
         actions: [
           if (timed) lockButton(),
           if (timed)
             IconButton(
-              tooltip: 'Abrir escena',
+              tooltip: l10n.openStage,
               onPressed: () => setState(() {
                 scene = true;
                 chrome = true;
@@ -373,7 +375,7 @@ class _LyricsViewState extends State<LyricsView> {
             ),
           if (canImport)
             IconButton(
-              tooltip: 'Importar LRC o TXT',
+              tooltip: l10n.importLrcOrTxt,
               onPressed: import,
               icon: const Icon(Icons.file_open_outlined),
             ),
@@ -415,7 +417,7 @@ class _LyricsViewState extends State<LyricsView> {
                                         vertical: 12,
                                       ),
                                       child: LyricSongHeader(
-                                        title: item?.title ?? 'Sin canción',
+                                        title: item?.title ?? l10n.noSong,
                                         artist: item?.artist ?? '',
                                         cover: songCover(
                                           image.data,
@@ -440,7 +442,7 @@ class _LyricsViewState extends State<LyricsView> {
                                 child: Row(
                                   children: [
                                     IconButton(
-                                      tooltip: 'Salir de escena',
+                                      tooltip: l10n.exitStage,
                                       onPressed: () => setState(() {
                                         scene = false;
                                         active = -2;
@@ -452,10 +454,10 @@ class _LyricsViewState extends State<LyricsView> {
                                     ),
                                     lockButton(),
                                     const Spacer(),
-                                    const Flexible(
+                                    Flexible(
                                       child: Text(
-                                        'Toca el fondo para ocultar controles',
-                                        style: TextStyle(fontSize: 11),
+                                        l10n.tapBackdropToHideControls,
+                                        style: const TextStyle(fontSize: 11),
                                       ),
                                     ),
                                   ],
@@ -470,7 +472,7 @@ class _LyricsViewState extends State<LyricsView> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     IconButton(
-                                      tooltip: 'Anterior',
+                                      tooltip: l10n.previous,
                                       onPressed: widget.audio.skipToPrevious,
                                       icon: const ThemeIcon(
                                         'previous',
@@ -484,8 +486,8 @@ class _LyricsViewState extends State<LyricsView> {
                                       builder: (context, _) =>
                                           IconButton.filled(
                                             tooltip: widget.audio.player.playing
-                                                ? 'Pausar'
-                                                : 'Reproducir',
+                                                ? l10n.pause
+                                                : l10n.play,
                                             onPressed: () =>
                                                 widget.audio.player.playing
                                                 ? widget.audio.pause()
@@ -498,7 +500,7 @@ class _LyricsViewState extends State<LyricsView> {
                                           ),
                                     ),
                                     IconButton(
-                                      tooltip: 'Siguiente',
+                                      tooltip: l10n.next,
                                       onPressed: widget.audio.skipToNext,
                                       icon: const ThemeIcon(
                                         'next',
@@ -553,7 +555,7 @@ class _LyricsViewState extends State<LyricsView> {
                                       8,
                                     ),
                                     child: LyricSongHeader(
-                                      title: item?.title ?? 'Sin canción',
+                                      title: item?.title ?? l10n.noSong,
                                       artist: item?.artist ?? '',
                                       cover: songCover(
                                         image.data,
@@ -585,10 +587,10 @@ class _LyricsViewState extends State<LyricsView> {
                                           children: [
                                             Text(
                                               canImport
-                                                  ? 'Importa una letra en formato LRC o TXT.'
+                                                  ? l10n.importLyricsPrompt
                                                   : fetching
-                                                  ? 'Buscando letra…'
-                                                  : 'No hay letra disponible.',
+                                                  ? l10n.searchingLyrics
+                                                  : l10n.noLyricsAvailable,
                                             ),
                                             if (canImport) ...[
                                               const SizedBox(height: 16),
@@ -597,9 +599,7 @@ class _LyricsViewState extends State<LyricsView> {
                                                 icon: const Icon(
                                                   Icons.file_open_outlined,
                                                 ),
-                                                label: const Text(
-                                                  'Importar letra',
-                                                ),
+                                                label: Text(l10n.importLyrics),
                                               ),
                                             ],
                                           ],
@@ -617,7 +617,7 @@ class _LyricsViewState extends State<LyricsView> {
                                             CrossAxisAlignment.stretch,
                                         children: [
                                           Text(
-                                            'Esta copia no incluye tiempos de sincronización.',
+                                            l10n.lyricsNoSyncTimes,
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .bodySmall,

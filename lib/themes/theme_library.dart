@@ -9,6 +9,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../app/settings_section.dart';
+import '../l10n/l10n.dart';
 
 import 'package:flutter/services.dart';
 
@@ -705,7 +706,7 @@ class _ThemeLibraryViewState extends State<ThemeLibraryView> {
       if (mounted) {
         final message = error is FormatException && error.message.isNotEmpty
             ? error.message
-            : 'No se pudo leer, descargar o guardar el tema.';
+            : context.l10n.themeLoadError;
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(message)));
       }
@@ -748,6 +749,7 @@ class _ThemeLibraryViewState extends State<ThemeLibraryView> {
   }
 
   Widget catalogRow(ThemeCatalogEntry entry) {
+    final l10n = context.l10n;
     final installed = widget.themes.findInstalled(entry.name);
     final update = installed != null && entry.revision > installed.revision;
     return ListTile(
@@ -763,135 +765,139 @@ class _ThemeLibraryViewState extends State<ThemeLibraryView> {
       title: Text(entry.name),
       subtitle: installed == null
           ? null
-          : Text(update ? 'Actualización disponible' : 'Instalado'),
+          : Text(update ? l10n.themeUpdateAvailable : l10n.themeInstalled),
       trailing: TextButton(
         onPressed: busy || (installed != null && !update)
             ? null
             : () => run(() => download(entry)),
         child: Text(
           update
-              ? 'Actualizar tema'
+              ? l10n.themeUpdateAction
               : installed != null
-              ? 'Instalado'
-              : 'Descargar',
+              ? l10n.themeInstalled
+              : l10n.themeDownloadAction,
         ),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.themes,
-    builder: (context, _) => !widget.themes.initialized
-        ? const Center(child: CircularProgressIndicator())
-        : SettingsList(
-            children: [
-              if (busy) const LinearProgressIndicator(),
-              SettingsSection(
-                title: 'Incluidos en RP Music',
-                children: [
-                  for (final (id, name, icon) in [
-                    (null, 'RP Music', Icons.music_note_rounded),
-                    (
-                      MusicAppearance.glassId,
-                      'Liquid Glass',
-                      Icons.blur_on_rounded,
-                    ),
-                  ])
-                    ListTile(
-                      leading: SettingsIcon(icon),
-                      title: Text(name),
-                      selected: widget.themes.activeId == id,
-                      trailing: widget.themes.activeId == id
-                          ? const Icon(Icons.check_rounded)
-                          : null,
-                      onTap: busy
-                          ? null
-                          : () => run(() => widget.themes.apply(id)),
-                    ),
-                ],
-              ),
-              Card(
-                margin: EdgeInsets.zero,
-                clipBehavior: Clip.antiAlias,
-                child: ExpansionTile(
-                  key: const PageStorageKey('downloaded-themes'),
-                  leading: const SettingsIcon(Icons.download_done),
-                  title: const Text('Descargados'),
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListenableBuilder(
+      listenable: widget.themes,
+      builder: (context, _) => !widget.themes.initialized
+          ? const Center(child: CircularProgressIndicator())
+          : SettingsList(
+              children: [
+                if (busy) const LinearProgressIndicator(),
+                SettingsSection(
+                  title: l10n.themeBuiltInSection,
                   children: [
-                    ListTile(
-                      leading: const SettingsIcon(Icons.file_open_outlined),
-                      title: const Text('Importar tema'),
-                      onTap: busy ? null : () => run(import),
-                    ),
-                    for (final entry in widget.themes.installed.entries)
+                    for (final (id, name, icon) in [
+                      (null, 'RP Music', Icons.music_note_rounded),
+                      (
+                        MusicAppearance.glassId,
+                        'Liquid Glass',
+                        Icons.blur_on_rounded,
+                      ),
+                    ])
                       ListTile(
-                        leading: widget.themes.activeId == entry.key
-                            ? const Icon(Icons.check)
-                            : const Icon(Icons.palette_outlined),
-                        title: Text(entry.value.name),
+                        leading: SettingsIcon(icon),
+                        title: Text(name),
+                        selected: widget.themes.activeId == id,
+                        trailing: widget.themes.activeId == id
+                            ? const Icon(Icons.check_rounded)
+                            : null,
                         onTap: busy
                             ? null
-                            : () => run(() => widget.themes.apply(entry.key)),
+                            : () => run(() => widget.themes.apply(id)),
+                      ),
+                  ],
+                ),
+                Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: ExpansionTile(
+                    key: const PageStorageKey('downloaded-themes'),
+                    leading: const SettingsIcon(Icons.download_done),
+                    title: Text(l10n.themeDownloadedSection),
+                    children: [
+                      ListTile(
+                        leading: const SettingsIcon(Icons.file_open_outlined),
+                        title: Text(l10n.themeImport),
+                        onTap: busy ? null : () => run(import),
+                      ),
+                      for (final entry in widget.themes.installed.entries)
+                        ListTile(
+                          leading: widget.themes.activeId == entry.key
+                              ? const Icon(Icons.check)
+                              : const Icon(Icons.palette_outlined),
+                          title: Text(entry.value.name),
+                          onTap: busy
+                              ? null
+                              : () => run(() => widget.themes.apply(entry.key)),
+                          trailing: IconButton(
+                            tooltip: l10n.themeRemoveTooltip,
+                            onPressed: busy
+                                ? null
+                                : () => run(
+                                    () => widget.themes.remove(entry.key),
+                                  ),
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: ExpansionTile(
+                    key: const PageStorageKey('theme-catalog'),
+                    leading: const SettingsIcon(Icons.storefront_outlined),
+                    title: Text(l10n.themeCatalogSection),
+                    children: [
+                      ListTile(
+                        title: Text(l10n.themeAvailable),
                         trailing: IconButton(
-                          tooltip: 'Quitar tema',
+                          tooltip: l10n.themeRefreshCatalog,
                           onPressed: busy
                               ? null
-                              : () =>
-                                    run(() => widget.themes.remove(entry.key)),
-                          icon: const Icon(Icons.delete_outline),
+                              : () => setState(() => catalog = _catalog()),
+                          icon: const Icon(Icons.refresh),
                         ),
                       ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Card(
-                margin: EdgeInsets.zero,
-                clipBehavior: Clip.antiAlias,
-                child: ExpansionTile(
-                  key: const PageStorageKey('theme-catalog'),
-                  leading: const SettingsIcon(Icons.storefront_outlined),
-                  title: const Text('Catálogo'),
-                  children: [
-                    ListTile(
-                      title: const Text('Temas disponibles'),
-                      trailing: IconButton(
-                        tooltip: 'Actualizar catálogo',
-                        onPressed: busy
-                            ? null
-                            : () => setState(() => catalog = _catalog()),
-                        icon: const Icon(Icons.refresh),
-                      ),
-                    ),
-                    FutureBuilder(
-                      future: catalog,
-                      builder: (context, snapshot) {
-                        if (snapshot.hasError) {
-                          return ListTile(
-                            title: const Text('No se pudo abrir el catálogo'),
-                            trailing: TextButton(
-                              onPressed: () =>
-                                  setState(() => catalog = _catalog()),
-                              child: const Text('Reintentar'),
-                            ),
+                      FutureBuilder(
+                        future: catalog,
+                        builder: (context, snapshot) {
+                          if (snapshot.hasError) {
+                            return ListTile(
+                              title: Text(l10n.themeCatalogError),
+                              trailing: TextButton(
+                                onPressed: () =>
+                                    setState(() => catalog = _catalog()),
+                                child: Text(l10n.retry),
+                              ),
+                            );
+                          }
+                          if (!snapshot.hasData) {
+                            return const LinearProgressIndicator();
+                          }
+                          return Column(
+                            children: [
+                              for (final entry in snapshot.data!)
+                                catalogRow(entry),
+                            ],
                           );
-                        }
-                        if (!snapshot.hasData) {
-                          return const LinearProgressIndicator();
-                        }
-                        return Column(
-                          children: [
-                            for (final entry in snapshot.data!)
-                              catalogRow(entry),
-                          ],
-                        );
-                      },
-                    ),
-                  ],
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-  );
+              ],
+            ),
+    );
+  }
 }

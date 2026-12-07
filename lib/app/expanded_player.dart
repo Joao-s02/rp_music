@@ -9,6 +9,7 @@ import 'package:audio_service/audio_service.dart';
 
 import '../playback/music_handler.dart';
 import '../domain/track.dart';
+import '../l10n/l10n.dart';
 import 'library_controller.dart';
 import 'music_app.dart' show Artwork;
 import 'scrolling_title.dart';
@@ -32,10 +33,12 @@ class ExpandedPlayer extends StatefulWidget {
     required this.audio,
     required this.library,
     this.artworkFirst = true,
+    this.onOpenAlbum,
   });
   final MusicHandler audio;
   final LibraryController library;
   final bool artworkFirst;
+  final ValueChanged<Track>? onOpenAlbum;
   @override
   State<ExpandedPlayer> createState() => _ExpandedPlayerState();
 }
@@ -57,8 +60,8 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
       } on ProcessException {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Abre Sistema > Sonido para cambiar la salida.'),
+            SnackBar(
+              content: Text(context.l10n.windowsSoundSettingsHint),
             ),
           );
         }
@@ -68,6 +71,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
     if (await _openOutputAction('show') || !mounted) return;
     final routes = await _availableOutputRoutes();
     if (!mounted) return;
+    final l10n = context.l10n;
     final action = await showOptionSheet<String>(
       context: context,
       showDragHandle: true,
@@ -77,7 +81,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                title: const Text('Salida de audio'),
+                title: Text(l10n.audioOutput),
                 subtitle: name.isEmpty ? null : Text(name),
               ),
               for (final route in routes)
@@ -88,12 +92,12 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                 ),
               ListTile(
                 leading: const Icon(Icons.volume_up_outlined),
-                title: const Text('Ajustes de sonido'),
+                title: Text(l10n.soundSettings),
                 onTap: () => Navigator.pop(sheet, 'soundSettings'),
               ),
               ListTile(
                 leading: const Icon(Icons.bluetooth),
-                title: const Text('Dispositivos Bluetooth'),
+                title: Text(l10n.bluetoothDevices),
                 onTap: () => Navigator.pop(sheet, 'bluetoothSettings'),
               ),
             ],
@@ -107,7 +111,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
         : await _openOutputAction(action);
     if (opened || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('No se pudo cambiar la salida de audio.')),
+      SnackBar(content: Text(l10n.audioOutputChangeFailed)),
     );
   }
 
@@ -158,34 +162,12 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
       stream: audio.mediaItem,
       initialData: audio.mediaItem.value,
       builder: (context, snapshot) {
+        final l10n = context.l10n;
         final item = snapshot.data;
         final track = audio.tracks.where((t) => t.id == item?.id).firstOrNull;
-        final source = item?.extras?['sourceName'] as String? ?? 'Audio local';
         final theme = Theme.of(context);
         final colors = theme.colorScheme;
         final local = track?.sourceId == null;
-        Widget badge(IconData icon, String text) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(30),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: colors.primary),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium,
-                ),
-              ),
-            ],
-          ),
-        );
         final data = route is Map ? route : const {};
         final name = data['name'] as String? ?? '';
         final icon = switch (data['icon']) {
@@ -195,18 +177,6 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
           'tv' => Icons.tv,
           _ => Icons.speaker_outlined,
         };
-        final output = outputRoutes != null
-            ? ActionChip(
-                tooltip: 'Cambiar salida de audio',
-                avatar: Icon(icon, size: 18),
-                label: Text(
-                  name.isEmpty ? 'Salida de audio' : name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onPressed: () => showAudioOutput(name),
-              )
-            : badge(local ? Icons.graphic_eq : Icons.cloud_outlined, source);
         return LayoutBuilder(
           builder: (context, box) {
             final height = box.hasBoundedHeight
@@ -220,24 +190,55 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
               trackId: item?.id,
               enabled: library.animateTabChanges,
               alignment: Alignment.centerLeft,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ScrollingTitle(
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ScrollingTitle(
                           textAlign: TextAlign.left,
-                          text: item?.title ?? 'Elige una canción',
+                          text: item?.title ?? l10n.chooseSongPrompt,
                           style: theme.textTheme.headlineSmall?.copyWith(
                             fontSize: dense ? 20 : 24,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
+                        if (!dense)
+                          Text(
+                            [item?.artist, item?.album]
+                                .whereType<String>()
+                                .where((t) => t.isNotEmpty)
+                                .join(' · '),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PlayerOptions(
+                        audio: audio,
+                        library: library,
+                        onOpenAlbum: widget.onOpenAlbum,
+                        compact: true,
                       ),
                       IconButton(
-                        tooltip: 'Favorito',
+                        tooltip: l10n.favorite,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 40,
+                          minHeight: 36,
+                        ),
                         onPressed: item == null || !local
                             ? null
                             : () => toggleFavoriteWithUndo(
@@ -252,18 +253,6 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                       ),
                     ],
                   ),
-                  if (!dense)
-                    Text(
-                      [item?.artist, item?.album]
-                          .whereType<String>()
-                          .where((t) => t.isNotEmpty)
-                          .join(' · '),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
                 ],
               ),
             );
@@ -288,15 +277,6 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                 ),
               ),
             );
-            final origin = Row(
-              children: [
-                badge(Icons.album_outlined, track?.format ?? 'Audio'),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Align(alignment: Alignment.centerRight, child: output),
-                ),
-              ],
-            );
             final controls = StreamBuilder(
               stream: audio.playerStateStream,
               initialData: audio.player.playerState,
@@ -308,7 +288,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                     children: [
                       Expanded(
                         child: IconButton(
-                          tooltip: 'Aleatorio',
+                          tooltip: l10n.shuffle,
                           isSelected: audio.shuffle,
                           onPressed: () {
                             setState(() => audio.shuffle = !audio.shuffle);
@@ -320,7 +300,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                       ),
                       Expanded(
                         child: IconButton(
-                          tooltip: 'Anterior',
+                          tooltip: l10n.previous,
                           onPressed: item == null ? null : audio.skipToPrevious,
                           icon: const ThemeIcon(
                             'previous',
@@ -343,7 +323,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                           ],
                         ),
                         child: IconButton.filled(
-                          tooltip: playing ? 'Pausar' : 'Reproducir',
+                          tooltip: playing ? l10n.pause : l10n.play,
                           style: IconButton.styleFrom(
                             backgroundColor: glass ? Colors.transparent : null,
                             foregroundColor: glass ? colors.onSurface : null,
@@ -366,7 +346,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                       ),
                       Expanded(
                         child: IconButton(
-                          tooltip: 'Siguiente',
+                          tooltip: l10n.next,
                           onPressed: item == null ? null : audio.skipToNext,
                           icon: const ThemeIcon(
                             'next',
@@ -378,10 +358,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                       Expanded(
                         child: IconButton(
                           tooltip: switch (audio.repeatMode) {
-                            AudioServiceRepeatMode.none =>
-                              'Repetición desactivada',
-                            AudioServiceRepeatMode.one => 'Repetir canción',
-                            _ => 'Repetir todo',
+                            AudioServiceRepeatMode.none => l10n.repeatOff,
+                            AudioServiceRepeatMode.one => l10n.repeatOne,
+                            _ => l10n.repeatAll,
                           },
                           isSelected:
                               audio.repeatMode != AudioServiceRepeatMode.none,
@@ -411,16 +390,19 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
               },
             );
 
+            final actionColor =
+                playerGlassInk(context) ?? colors.onSurfaceVariant;
             final actions = Row(
               children: [
                 _PlayerAction(
                   dense: dense,
-                  avatar: const ThemeIcon(
+                  tooltip: l10n.lyrics,
+                  icon: ThemeIcon(
                     'lyrics',
                     Icons.lyrics_outlined,
-                    size: 18,
+                    size: 22,
+                    color: actionColor,
                   ),
-                  label: const Text('Letras'),
                   onPressed: item == null
                       ? null
                       : () => Navigator.of(context).push(
@@ -437,40 +419,21 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                 ),
                 _PlayerAction(
                   dense: dense,
-                  avatar: ThemeIcon(
+                  tooltip: l10n.queue,
+                  icon: ThemeIcon(
                     'queue',
                     Icons.queue_music,
-                    size: 18,
+                    size: 22,
                     color: playerGlassInk(context) ?? colors.primary,
                   ),
-                  label: const Text('Cola'),
                   onPressed: queue,
                 ),
-                if (glass)
-                  _PlayerAction(
-                    dense: dense,
-                    avatar: Icon(
-                      icon,
-                      size: 20,
-                      color: playerGlassInk(context),
-                    ),
-                    label: Text(
-                      name.isEmpty ? 'Salida de audio' : name,
-                      style: TextStyle(color: playerGlassInk(context)),
-                    ),
-                    onPressed: () => showAudioOutput(name),
-                  )
-                else
-                  _PlayerAction(
-                    dense: dense,
-                    avatar: const ThemeIcon(
-                      'volume',
-                      Icons.volume_up_outlined,
-                      size: 20,
-                    ),
-                    label: const Text('Volumen'),
-                    onPressed: () => _showPlayerVolume(context, audio, library),
-                  ),
+                _PlayerAction(
+                  dense: dense,
+                  tooltip: l10n.audioOutput,
+                  icon: Icon(icon, size: 22, color: actionColor),
+                  onPressed: () => showAudioOutput(name),
+                ),
               ],
             );
             final timeline = StreamBuilder(
@@ -511,18 +474,19 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                             time(current),
                             style: theme.textTheme.labelMedium,
                           ),
-                          if (glass)
-                            Expanded(
-                              child: Text(
-                                track?.format ?? 'Audio',
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: playerGlassInk(context),
-                                ),
+                          Expanded(
+                            child: Text(
+                              track?.format ?? l10n.audioFormatFallback,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color:
+                                    playerGlassInk(context) ??
+                                    colors.onSurfaceVariant,
                               ),
                             ),
+                          ),
                           Text(time(total), style: theme.textTheme.labelMedium),
                         ],
                       ),
@@ -535,15 +499,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
             final panel = landscape
                 ? Row(
                     children: [
-                      Expanded(
-                        flex: 4,
-                        child: Column(
-                          children: [
-                            if (!glass) ...[origin, const SizedBox(height: 8)],
-                            Expanded(child: artwork),
-                          ],
-                        ),
-                      ),
+                      Expanded(flex: 4, child: artwork),
                       const SizedBox(width: 24),
                       Expanded(
                         flex: 6,
@@ -551,10 +507,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [
                             metadata,
-                            if (!glass) actions,
                             timeline,
                             controls,
-                            if (glass) actions,
+                            actions,
                           ],
                         ),
                       ),
@@ -563,17 +518,15 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!glass) ...[origin, const SizedBox(height: 8)],
                       if (widget.artworkFirst) Expanded(child: artwork),
                       const SizedBox(height: 8),
                       metadata,
                       const SizedBox(height: 4),
-                      if (!glass) actions,
                       timeline,
                       if (!widget.artworkFirst) Expanded(child: artwork),
                       controls,
-                      if (glass) actions,
-                      if (glass && !dense) SizedBox(height: height * .035),
+                      actions,
+                      if (!dense) SizedBox(height: height * (glass ? .035 : .02)),
                     ],
                   );
             return GestureDetector(
@@ -599,36 +552,25 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
 
 class _PlayerAction extends StatelessWidget {
   const _PlayerAction({
-    required this.avatar,
-    required this.label,
+    required this.icon,
+    required this.tooltip,
     required this.onPressed,
     required this.dense,
   });
-  final Widget avatar, label;
+  final Widget icon;
+  final String tooltip;
   final VoidCallback? onPressed;
   final bool dense;
   @override
   Widget build(BuildContext context) => Expanded(
     child: Tooltip(
-      message: (label as Text).data ?? '',
+      message: tooltip,
       child: InkWell(
         onTap: onPressed,
         borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(height: 32, child: Center(child: avatar)),
-              if (!dense)
-                DefaultTextStyle(
-                  style: Theme.of(context).textTheme.labelSmall!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  child: label,
-                ),
-            ],
-          ),
+        child: SizedBox(
+          height: dense ? 40 : 48,
+          child: Center(child: icon),
         ),
       ),
     ),
@@ -648,7 +590,10 @@ void _showPlayerVolume(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Volumen', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            context.l10n.volume,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 12),
           VolumeControl(audio: audio, library: library, showPercentage: true),
         ],
@@ -663,114 +608,138 @@ class PlayerOptions extends StatelessWidget {
     required this.audio,
     this.library,
     this.onOpenAlbum,
+    this.compact = false,
   });
   final MusicHandler audio;
   final LibraryController? library;
   final ValueChanged<Track>? onOpenAlbum;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: 'Opciones del reproductor',
-    icon: ThemeIcon('more', Icons.more_vert, color: playerGlassInk(context)),
-    onPressed: () async {
-      final item = audio.mediaItem.value;
-      final track = audio.tracks
-          .where((track) => track.id == item?.id)
-          .firstOrNull;
-      final shareId =
-          track != null &&
-              track.sourceId == null &&
-              Uri.tryParse(track.id)?.scheme == 'content'
-          ? track.id
-          : null;
-      final action = await showOptionSheet<String>(
-        context: context,
-        showDragHandle: true,
-        builder: (sheet) => SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final (id, label, icon, enabled) in [
-                  (
-                    'album',
-                    'Ir al álbum',
-                    Icons.album_outlined,
-                    track != null && onOpenAlbum != null,
-                  ),
-                  if (library != null && playerGlassInk(context) != null)
-                    ('volume', 'Volumen', Icons.volume_up_outlined, true),
-                  (
-                    'eq',
-                    'Ecualizador',
-                    Icons.equalizer,
-                    audio.supportsEqualizer,
-                  ),
-                  (
-                    'details',
-                    'Detalles de la canción',
-                    Icons.info_outline,
-                    item != null,
-                  ),
-                  if (Platform.isAndroid)
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return IconButton(
+      tooltip: l10n.playerOptionsTooltip,
+      visualDensity: compact ? VisualDensity.compact : null,
+      padding: compact ? EdgeInsets.zero : null,
+      constraints: compact
+          ? const BoxConstraints(minWidth: 36, minHeight: 28)
+          : null,
+      style: compact
+          ? IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            )
+          : null,
+      iconSize: compact ? 18 : null,
+      icon: ThemeIcon(
+        'more',
+        Icons.more_vert,
+        size: compact ? 18 : null,
+        color:
+            playerGlassInk(context) ??
+            (compact ? Theme.of(context).colorScheme.onSurfaceVariant : null),
+      ),
+      onPressed: () async {
+        final item = audio.mediaItem.value;
+        final track = audio.tracks
+            .where((track) => track.id == item?.id)
+            .firstOrNull;
+        final shareId =
+            track != null &&
+                track.sourceId == null &&
+                Uri.tryParse(track.id)?.scheme == 'content'
+            ? track.id
+            : null;
+        final action = await showOptionSheet<String>(
+          context: context,
+          showDragHandle: true,
+          builder: (sheet) => SafeArea(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (id, label, icon, enabled) in [
                     (
-                      'share',
-                      'Compartir canción',
-                      Icons.share_outlined,
-                      shareId != null,
+                      'album',
+                      l10n.goToAlbum,
+                      Icons.album_outlined,
+                      track != null && onOpenAlbum != null,
                     ),
-                  (
-                    'sleep',
-                    'Temporizador de apagado',
-                    Icons.timer_outlined,
-                    true,
-                  ),
-                ])
-                  ListTile(
-                    leading: Icon(icon),
-                    title: Text(label),
-                    onTap: enabled ? () => Navigator.pop(sheet, id) : null,
-                  ),
-              ],
+                    if (library != null)
+                      ('volume', l10n.volume, Icons.volume_up_outlined, true),
+                    (
+                      'eq',
+                      l10n.equalizer,
+                      Icons.equalizer,
+                      audio.supportsEqualizer,
+                    ),
+                    (
+                      'details',
+                      l10n.songDetails,
+                      Icons.info_outline,
+                      item != null,
+                    ),
+                    if (Platform.isAndroid)
+                      (
+                        'share',
+                        l10n.shareSong,
+                        Icons.share_outlined,
+                        shareId != null,
+                      ),
+                    (
+                      'sleep',
+                      l10n.sleepTimer,
+                      Icons.timer_outlined,
+                      true,
+                    ),
+                  ])
+                    ListTile(
+                      leading: Icon(icon),
+                      title: Text(label),
+                      onTap: enabled ? () => Navigator.pop(sheet, id) : null,
+                    ),
+                ],
+              ),
             ),
           ),
-        ),
-      );
-      if (!context.mounted) return;
-      switch (action) {
-        case 'album':
-          onOpenAlbum!(track!);
-          Navigator.pop(context);
-        case 'volume':
-          _showPlayerVolume(context, audio, library!);
-        case 'eq':
-          showPlayerEqualizer(context, audio);
-        case 'details':
-          await showSongDetails(context, track, item: item);
-        case 'share':
-          if (shareId == null) return;
-          try {
-            await const MethodChannel('rp_music/system')
-                .invokeMethod<void>('shareTrack', {'id': shareId});
-          } on PlatformException catch (error) {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    error.message ?? 'No se pudo compartir la canción.',
+        );
+        if (!context.mounted) return;
+        switch (action) {
+          case 'album':
+            onOpenAlbum!(track!);
+            Navigator.pop(context);
+          case 'volume':
+            _showPlayerVolume(context, audio, library!);
+          case 'eq':
+            showPlayerEqualizer(context, audio);
+          case 'details':
+            await showSongDetails(context, track, item: item);
+          case 'share':
+            if (shareId == null) return;
+            try {
+              await const MethodChannel('rp_music/system')
+                  .invokeMethod<void>('shareTrack', {'id': shareId});
+            } on PlatformException catch (error) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      error.message ?? l10n.shareSongFailed,
+                    ),
                   ),
-                ),
-              );
+                );
+              }
             }
-          }
-        case 'sleep':
-          await showSleepTimer(context, audio);
-      }
-    },
-  );
+          case 'sleep':
+            await showSleepTimer(context, audio);
+        }
+      },
+    );
+  }
 }
 
 Future<void> showSleepTimer(BuildContext context, MusicHandler audio) async {
+  final l10n = context.l10n;
   const durations = [1, 5, 10, 15, 30, 45, 60, 90, 120];
   final selection = await showModalBottomSheet<int>(
     context: context,
@@ -783,23 +752,23 @@ Future<void> showSleepTimer(BuildContext context, MusicHandler audio) async {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Temporizador de apagado',
+              l10n.sleepTimer,
               style: Theme.of(sheet).textTheme.titleLarge,
             ),
             if (audio.sleepTimerRemaining case final time?)
-              Text('Restan ${(time.inSeconds / 60).ceil()} min'),
+              Text(l10n.sleepTimerRemaining((time.inSeconds / 60).ceil())),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               children: [
                 for (final minutes in durations)
                   ActionChip(
-                    label: Text('$minutes min'),
+                    label: Text(l10n.minutesShort(minutes)),
                     onPressed: () => Navigator.pop(sheet, minutes),
                   ),
                 if (audio.sleepTimerRemaining != null)
                   ActionChip(
-                    label: const Text('Cancelar temporizador'),
+                    label: Text(l10n.cancelTimer),
                     onPressed: () => Navigator.pop(sheet, 0),
                   ),
               ],
@@ -815,8 +784,8 @@ Future<void> showSleepTimer(BuildContext context, MusicHandler audio) async {
     SnackBar(
       content: Text(
         selection == 0
-            ? 'Temporizador cancelado'
-            : 'La música se pausará en $selection min',
+            ? l10n.timerCancelled
+            : l10n.timerPausedInMinutes(selection),
       ),
     ),
   );
@@ -827,6 +796,7 @@ Future<void> showSongDetails(
   Track? track, {
   MediaItem? item,
 }) async {
+  final l10n = context.l10n;
   final duration = item?.duration?.inMilliseconds ?? track?.durationMs ?? 0;
   return showModalBottomSheet<void>(
     context: context,
@@ -846,30 +816,32 @@ Future<void> showSongDetails(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Detalles de la canción',
+                l10n.songDetails,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 16),
               for (final entry in <String, String>{
-                'Título': item?.title ?? track?.title ?? 'Sin canción',
-                'Artistas': track?.artists.join(', ') ?? item?.artist ?? '—',
-                'Álbum': item?.album ?? track?.album ?? '—',
-                'Fuente':
+                l10n.detailTitle: item?.title ?? track?.title ?? l10n.noSong,
+                l10n.detailArtists:
+                    track?.artists.join(', ') ?? item?.artist ?? '—',
+                l10n.detailAlbum: item?.album ?? track?.album ?? '—',
+                l10n.detailSource:
                     item?.extras?['sourceName'] as String? ??
                     track?.sourceName ??
-                    'Audio local',
-                'Formato': track?.format ?? 'Audio',
+                    l10n.localAudio,
+                l10n.detailFormat: track?.format ?? l10n.audioFormatFallback,
                 if (duration > 0)
-                  'Duración':
+                  l10n.detailDuration:
                       '${duration ~/ 60000}:${(duration ~/ 1000 % 60).toString().padLeft(2, '0')}',
                 if (track != null && track.trackNumber > 0)
-                  'Pista': '${track.trackNumber}',
+                  l10n.detailTrack: '${track.trackNumber}',
                 if (track != null && track.discNumber > 0)
-                  'Disco': '${track.discNumber}',
+                  l10n.detailDisc: '${track.discNumber}',
                 if (track != null && track.size > 0)
-                  'Tamaño': '${(track.size / 1048576).toStringAsFixed(1)} MB',
+                  l10n.detailSize:
+                      '${(track.size / 1048576).toStringAsFixed(1)} MB',
                 if (track != null && track.sourceId == null)
-                  'Ubicación': track.id,
+                  l10n.detailLocation: track.id,
               }.entries)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14),

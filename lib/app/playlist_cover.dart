@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../domain/track.dart';
+import '../l10n/l10n.dart';
 import 'library_controller.dart';
 
 Future<void> choosePlaylistCover(
@@ -15,6 +16,7 @@ Future<void> choosePlaylistCover(
   LibraryController library,
   String name,
 ) async {
+  final l10n = context.l10n;
   final choice = await showModalBottomSheet<String>(
     context: context,
     builder: (context) => SafeArea(
@@ -23,12 +25,12 @@ Future<void> choosePlaylistCover(
         children: [
           ListTile(
             leading: const ThemeIcon('playlistCover', Icons.photo_outlined),
-            title: const Text('Elegir imagen propia'),
+            title: Text(l10n.chooseOwnImage),
             onTap: () => Navigator.pop(context, 'image'),
           ),
           ListTile(
             leading: const Icon(Icons.grid_view),
-            title: const Text('Usar mosaico automático'),
+            title: Text(l10n.useAutomaticMosaic),
             onTap: () => Navigator.pop(context, 'mosaic'),
           ),
         ],
@@ -45,7 +47,7 @@ Future<void> choosePlaylistCover(
     if (picked?.path == null) return;
     final input = File(picked!.path!);
     if (await input.length() > 8 * 1024 * 1024) {
-      throw const FormatException('Elige una imagen de hasta 8 MB.');
+      throw FormatException(l10n.imageMaxSizeError);
     }
     final buffer = await ui.ImmutableBuffer.fromUint8List(
       await input.readAsBytes(),
@@ -57,7 +59,7 @@ Future<void> choosePlaylistCover(
     try {
       descriptor = await ui.ImageDescriptor.encoded(buffer);
       if (descriptor.width > 12000 || descriptor.height > 12000) {
-        throw const FormatException('La imagen tiene demasiados píxeles.');
+        throw FormatException(l10n.imageTooManyPixelsError);
       }
       final landscape = descriptor.width >= descriptor.height;
       codec = await descriptor.instantiateCodec(
@@ -108,7 +110,7 @@ Future<void> choosePlaylistCover(
           content: Text(
             error is FormatException
                 ? error.message
-                : 'No se pudo guardar la imagen.',
+                : l10n.imageSaveError,
           ),
         ),
       );

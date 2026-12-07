@@ -1,6 +1,6 @@
 import 'music_theme.dart' show artworkPalette;
 
-import 'dart:ui' show Color;
+import 'dart:ui' show Color, Locale;
 import 'dart:async';
 
 import 'package:crypto/crypto.dart';
@@ -19,6 +19,7 @@ import '../domain/track.dart';
 import '../domain/track_sort.dart';
 import '../themes/theme_library.dart';
 import '../lyrics/lyrics_controller.dart';
+import '../l10n/l10n.dart' show supportedLanguageCodes;
 import 'app_icon.dart';
 
 const minInterfaceScalePercent = 85;
@@ -143,6 +144,8 @@ class LibraryController extends ChangeNotifier {
   int interfaceScalePercent = 100;
   bool closeToTray = true;
   bool artistPhotosEnabled = false;
+  String languageCode = '';
+  Locale? get locale => languageCode.isEmpty ? null : Locale(languageCode);
   double volume = 1;
   String? message;
   Set<String> favorites = {};
@@ -427,6 +430,11 @@ class LibraryController extends ChangeNotifier {
         .toInt();
     final nextDark = json['dark'] as bool? ?? true;
     final nextArtistPhotos = json['artistPhotosEnabled'] == true;
+    final rawLanguage = json['languageCode'];
+    final nextLanguage =
+        rawLanguage is String && supportedLanguageCodes.contains(rawLanguage)
+        ? rawLanguage
+        : '';
     final nextCloseToTray = json['closeToTray'] as bool? ?? true;
     final nextVolume = ((json['volume'] as num?)?.toDouble() ?? 1).clamp(
       0.0,
@@ -471,6 +479,7 @@ class LibraryController extends ChangeNotifier {
       animateTabChanges = nextAnimateTabChanges;
       interfaceScalePercent = nextInterfaceScale;
       artistPhotosEnabled = nextArtistPhotos;
+      languageCode = nextLanguage;
       closeToTray = nextCloseToTray;
       volume = nextVolume;
     };
@@ -549,6 +558,7 @@ class LibraryController extends ChangeNotifier {
       'interfaceScalePercent': interfaceScalePercent,
       'closeToTray': closeToTray,
       'artistPhotosEnabled': artistPhotosEnabled,
+      'languageCode': languageCode,
       'volume': volume,
     };
     try {
@@ -971,6 +981,15 @@ class LibraryController extends ChangeNotifier {
       _portraits?.dispose();
       _portraits = null;
     }
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setLanguageCode(String value) async {
+    if (!supportedLanguageCodes.contains(value) || languageCode == value) {
+      return;
+    }
+    languageCode = value;
     notifyListeners();
     await persist();
   }

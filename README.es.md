@@ -6,9 +6,13 @@
 
 **Tu música. Tus reglas.**
 
-Reproductor de música local, gratuito y de código abierto para **Android y Windows**.
+Reproductor de música local, gratuito y de código abierto para **Android** *(versión para Windows en pausa indefinida)*.
 
-[Descargar RP Music](https://github.com/Joao-s02/rp_music/releases/latest) · [Ver el tráiler](https://youtu.be/lobwRKtXv-M) · [Guía de uso](docs/USO.md) · [Novedades](https://github.com/Joao-s02/rp_music/releases)
+[![Última versión Android](https://img.shields.io/github/v/release/Joao-s02/rp_music?style=for-the-badge&logo=android&logoColor=white&label=Android&color=3DDC84)](https://github.com/Joao-s02/rp_music/releases/latest)
+[![Última versión Windows (En pausa)](https://img.shields.io/badge/Windows-v0.7.2%20(En%20pausa)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Joao-s02/rp_music/releases/tag/v0.7.2)
+[![Ver el tráiler](https://img.shields.io/badge/Tr%C3%A1iler-YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/lobwRKtXv-M)
+
+[Guía de uso](docs/USO.md) · [Todas las versiones](https://github.com/Joao-s02/rp_music/releases)
 
 <br>
 
@@ -28,15 +32,31 @@ RP Music reproduce las canciones que ya tienes en tu teléfono o PC. Puedes prep
 
 ## Descarga e instalación
 
-Elige tu archivo en la **[última versión disponible](https://github.com/Joao-s02/rp_music/releases/latest)**. RP Music está en beta.
+> [!NOTE]
+> **Versión de Windows en pausa indefinida:** El desarrollo y las próximas entregas se centran exclusivamente en **Android**. A partir de la siguiente versión después de `v0.7.2`, las nuevas publicaciones incluirán únicamente los paquetes de Android.
+
+### Android (Última versión)
+
+[![Última versión Android](https://img.shields.io/github/v/release/Joao-s02/rp_music?style=for-the-badge&logo=android&logoColor=white&label=%C3%9Altima%20Android&color=3DDC84)](https://github.com/Joao-s02/rp_music/releases/latest)
+
+Elige tu APK en la **[última versión de Android disponible](https://github.com/Joao-s02/rp_music/releases/latest)**. RP Music está en beta.
 
 | Plataforma | Archivo | Cómo instalar |
 | --- | --- | --- |
 | Android ARM64 | `*-android-arm64.apk` | Elige esta descarga más pequeña si tu dispositivo es ARM64. Abre el APK para instalarlo. |
 | Android universal | `*-android.apk` | Si tienes dudas sobre la arquitectura de tu teléfono, usa este APK. |
-| Windows x64 | `*-windows-x64.zip` | Extrae toda la carpeta y abre `rp_music.exe`. |
 
-Para actualizar en Android, instala el APK sobre la versión anterior. En Windows, cierra RP Music antes de extraer la nueva versión. Puedes comprobar la integridad de cada descarga comparando su hash SHA-256 con el archivo `SHA256SUMS.txt` de la publicación.
+Para actualizar en Android, instala el APK sobre la versión anterior.
+
+### Windows (En pausa — Última versión disponible: `v0.7.2`)
+
+[![Última versión Windows (En pausa)](https://img.shields.io/badge/Windows-v0.7.2%20(En%20pausa)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Joao-s02/rp_music/releases/tag/v0.7.2)
+
+| Plataforma | Archivo | Cómo instalar |
+| --- | --- | --- |
+| Windows x64 | `RP-Music-0.7.2-windows-x64.zip` | Descarga desde **[v0.7.2](https://github.com/Joao-s02/rp_music/releases/tag/v0.7.2)**, extrae toda la carpeta y abre `rp_music.exe`. |
+
+Puedes comprobar la integridad de cada descarga comparando su hash SHA-256 con el archivo `SHA256SUMS.txt` de la publicación correspondiente.
 
 ## Explora tu colección
 
@@ -55,7 +75,7 @@ RP recuerda la mezcla para ese par de canciones en ese orden. También puedes aj
 - **Letras sincronizadas** con cuatro estilos y resaltado progresivo cuando la letra incluye tiempos por palabra.
 - **Temas y colores** con Liquid Glass, modo AMOLED y tonos que se adaptan a la portada.
 - **Controles de apariencia** para ajustar la escala de la interfaz y desactivar las animaciones.
-- **Widgets en Android** y **atajos de teclado en Windows** para controlar la reproducción.
+- **Widgets en Android** para controlar la reproducción *(y **atajos de teclado en Windows** en la versión `v0.7.2` de Windows)*.
 
 ## Tu historia musical
 

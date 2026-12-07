@@ -4,6 +4,7 @@ import 'update_controller.dart';
 import '../themes/theme_library.dart';
 import '../app/app_version.dart';
 import '../app/settings_section.dart';
+import '../l10n/l10n.dart';
 
 Future<void> showUpdateDialog(
   BuildContext context,
@@ -14,6 +15,7 @@ Future<void> showUpdateDialog(
   builder: (context) => ListenableBuilder(
     listenable: updates,
     builder: (context, _) {
+      final l10n = context.l10n;
       final glass =
           Theme.of(context).extension<MusicAppearance>()?.isGlass == true;
       final content = SizedBox(
@@ -35,11 +37,11 @@ Future<void> showUpdateDialog(
                 ),
                 child: Row(
                   children: [
-                    for (final (label, version) in [
-                      ('Actual', appVersion),
-                      ('Nueva', updates.available?.tag ?? ''),
+                    for (final (isNew, label, version) in [
+                      (false, l10n.updateCurrent, appVersion),
+                      (true, l10n.updateNew, updates.available?.tag ?? ''),
                     ]) ...[
-                      if (label == 'Nueva')
+                      if (isNew)
                         Icon(
                           Icons.arrow_forward_rounded,
                           color: Theme.of(context).colorScheme.primary,
@@ -65,9 +67,9 @@ Future<void> showUpdateDialog(
                 ),
               )
             else ...[
-              const Text('Versión actual: $appVersion'),
+              Text(l10n.updateCurrentVersionLabel(appVersion)),
               Text(
-                'Nueva versión: ${updates.available?.tag ?? ''}',
+                l10n.updateNewVersionLabel(updates.available?.tag ?? ''),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ],
@@ -77,7 +79,7 @@ Future<void> showUpdateDialog(
               ),
               const SizedBox(height: 12),
               ExpansionTile(
-                title: const Text('Novedades'),
+                title: Text(l10n.updateWhatsNew),
                 tilePadding: EdgeInsets.zero,
                 children: [SelectableText(release.notes)],
               ),
@@ -85,7 +87,9 @@ Future<void> showUpdateDialog(
             if (updates.downloading) ...[
               const SizedBox(height: 16),
               LinearProgressIndicator(value: updates.progress),
-              Text('Descargando ${(updates.progress * 100).round()} %'),
+              Text(
+                l10n.updateDownloadingPercent((updates.progress * 100).round()),
+              ),
             ],
             if (updates.message != null)
               Padding(
@@ -95,12 +99,12 @@ Future<void> showUpdateDialog(
             const SizedBox(height: 12),
             Text(
               updates.manualAndroidUpdates
-                  ? 'Descarga desde la página oficial y abre el APK en Archivos. No desinstales la app.'
+                  ? l10n.updateManualAndroidHint
                   : updates.exportAndroidApk
-                  ? 'Puedes cancelar la descarga. Después podrás guardar el APK y abrirlo desde Archivos.'
+                  ? l10n.updateExportAndroidHint
                   : updates.android
-                  ? 'La descarga se realiza aquí. Android te pedirá confirmar la instalación.'
-                  : 'El ZIP se descarga aquí. Después deberás extraerlo y cerrar la versión anterior desde la bandeja.',
+                  ? l10n.updateAutoAndroidHint
+                  : l10n.updateWindowsHint,
             ),
           ],
         ),
@@ -108,13 +112,13 @@ Future<void> showUpdateDialog(
       final actions = <Widget>[
         TextButton(
           onPressed: updates.installing ? null : () => Navigator.pop(context),
-          child: Text(updates.downloading ? 'Cerrar' : 'Más tarde'),
+          child: Text(updates.downloading ? l10n.close : l10n.updateLater),
         ),
         if (updates.downloading)
           FilledButton.tonalIcon(
             onPressed: updates.cancelDownload,
             icon: const Icon(Icons.close),
-            label: const Text('Cancelar descarga'),
+            label: Text(l10n.updateCancelDownload),
           )
         else
           FilledButton.icon(
@@ -145,21 +149,21 @@ Future<void> showUpdateDialog(
             ),
             label: Text(
               updates.manualAndroidUpdates
-                  ? 'Descargar desde la web'
+                  ? l10n.updateDownloadFromWeb
                   : updates.downloaded == null
-                  ? 'Actualizar'
+                  ? l10n.updateAction
                   : updates.exportAndroidApk
-                  ? 'Guardar APK'
+                  ? l10n.updateSaveApk
                   : updates.android
-                  ? 'Instalar actualización'
-                  : 'Mostrar ZIP descargado',
+                  ? l10n.updateInstallAction
+                  : l10n.updateShowZip,
             ),
           ),
       ];
       if (!glass) {
         return AlertDialog(
           icon: const Icon(Icons.system_update_outlined),
-          title: const Text('Actualización disponible'),
+          title: Text(l10n.updateAvailableTitle),
           scrollable: true,
           content: content,
           actions: actions,
@@ -193,7 +197,7 @@ Future<void> showUpdateDialog(
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Text(
-                                  'Actualización disponible',
+                                  l10n.updateAvailableTitle,
                                   style: Theme.of(context)
                                       .textTheme
                                       .headlineSmall,
@@ -278,48 +282,53 @@ class UpdateSettings extends StatelessWidget {
   final UpdateController updates;
   final Future<void> Function() beforeInstall;
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: updates,
-    builder: (context, _) => SettingsSection(
-      title: 'Actualizaciones',
-      children: [
-        SwitchListTile(
-          secondary: const SettingsIcon(Icons.schedule_outlined),
-          title: const Text('Buscar al iniciar la app'),
-          subtitle: const Text('Al abrir RP Music desde cero.'),
-          value: updates.automatic,
-          onChanged: updates.setAutomatic,
-        ),
-        SwitchListTile(
-          secondary: const SettingsIcon(Icons.science_outlined),
-          title: const Text('Incluir versiones de prueba'),
-          value: updates.previews,
-          onChanged: updates.downloading ? null : updates.setPreviews,
-        ),
-        ListTile(
-          leading: const SettingsIcon(Icons.system_update_outlined),
-          title: Text(
-            updates.checking ? 'Consultando…' : 'Buscar actualizaciones',
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListenableBuilder(
+      listenable: updates,
+      builder: (context, _) => SettingsSection(
+        title: l10n.updatesSection,
+        children: [
+          SwitchListTile(
+            secondary: const SettingsIcon(Icons.schedule_outlined),
+            title: Text(l10n.updateCheckOnStart),
+            subtitle: Text(l10n.updateCheckOnStartSubtitle),
+            value: updates.automatic,
+            onChanged: updates.setAutomatic,
           ),
-          subtitle: updates.message == null ? null : Text(updates.message!),
-          enabled: !updates.checking && !updates.downloading,
-          onTap: updates.checking || updates.downloading
-              ? null
-              : () => updates.check(manual: true),
-        ),
-        if (updates.available case final release?)
+          SwitchListTile(
+            secondary: const SettingsIcon(Icons.science_outlined),
+            title: Text(l10n.updateIncludePreviews),
+            value: updates.previews,
+            onChanged: updates.downloading ? null : updates.setPreviews,
+          ),
           ListTile(
-            leading: const SettingsIcon(Icons.download_outlined),
-            title: const Text('Ver actualización'),
-            subtitle: Text(
-              updates.downloading
-                  ? 'Descargando ${(updates.progress * 100).round()} %'
-                  : release.tag,
+            leading: const SettingsIcon(Icons.system_update_outlined),
+            title: Text(
+              updates.checking ? l10n.updateChecking : l10n.updateCheckNow,
             ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => showUpdateDialog(context, updates, beforeInstall),
+            subtitle: updates.message == null ? null : Text(updates.message!),
+            enabled: !updates.checking && !updates.downloading,
+            onTap: updates.checking || updates.downloading
+                ? null
+                : () => updates.check(manual: true),
           ),
-      ],
-    ),
-  );
+          if (updates.available case final release?)
+            ListTile(
+              leading: const SettingsIcon(Icons.download_outlined),
+              title: Text(l10n.updateViewAction),
+              subtitle: Text(
+                updates.downloading
+                    ? l10n.updateDownloadingPercent(
+                        (updates.progress * 100).round(),
+                      )
+                    : release.tag,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showUpdateDialog(context, updates, beforeInstall),
+            ),
+        ],
+      ),
+    );
+  }
 }

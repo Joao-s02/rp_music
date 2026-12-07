@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../playback/music_handler.dart';
 import 'library_controller.dart';
 
@@ -24,11 +25,12 @@ class _VolumeControlState extends State<VolumeControl> {
     stream: widget.audio.volumeStream,
     initialData: widget.audio.appVolume,
     builder: (context, snapshot) {
+      final l10n = context.l10n;
       final volume = (snapshot.data ?? 1).clamp(0.0, 1.0);
       return Row(
         children: [
           IconButton(
-            tooltip: volume == 0 ? 'Activar sonido' : 'Silenciar',
+            tooltip: volume == 0 ? l10n.unmute : l10n.mute,
             color: widget.showPercentage
                 ? Theme.of(context).colorScheme.primary
                 : null,
@@ -43,7 +45,7 @@ class _VolumeControlState extends State<VolumeControl> {
           Expanded(
             child: Slider(
               semanticFormatterCallback: (value) =>
-                  'Volumen ${(value * 100).round()} por ciento',
+                  l10n.volumePercentSemantic((value * 100).round()),
               value: volume,
               label: '${(volume * 100).round()}%',
               onChanged: widget.audio.setAppVolume,

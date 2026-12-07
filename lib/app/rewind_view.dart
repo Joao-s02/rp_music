@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../artists/artist_portraits.dart';
 import '../domain/track.dart';
+import '../l10n/l10n.dart';
 import '../playback/listening_stats.dart';
 import 'library_controller.dart';
 import 'music_app.dart' show Artwork;
@@ -26,6 +27,7 @@ class RewindHistory extends StatelessWidget {
   final DateTime now;
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final years =
         stats.rewindDays
             .map((d) => d.year)
@@ -34,23 +36,21 @@ class RewindHistory extends StatelessWidget {
             .toList()
           ..sort((a, b) => b.compareTo(a));
     return SettingsSection(
-      title: 'RP Rewind',
+      title: l10n.rewindTitle,
       children: [
         if (years.isEmpty)
           ListTile(
             leading: const Icon(Icons.auto_awesome),
             title: Text(
               now.isBefore(DateTime(2026, 12, 31))
-                  ? 'Tu Rewind llega el 31 de diciembre'
-                  : 'Todavía no hay un Rewind disponible',
+                  ? l10n.rewindArrivesDec31
+                  : l10n.rewindNotAvailableYet,
             ),
-            subtitle: const Text(
-              'Tu resumen se prepara con las escuchas guardadas en este dispositivo.',
-            ),
+            subtitle: Text(l10n.rewindLocalNote),
           ),
         for (final year in years)
           ListTile(
-            title: Text('Tu RP Rewind $year'),
+            title: Text(l10n.yourRewindYear(year)),
             trailing: const Icon(Icons.chevron_right),
             onTap: () async {
               const system = MethodChannel('rp_music/system');
@@ -108,7 +108,11 @@ class _RewindViewState extends State<RewindView> {
   final months = <int, int>{};
   final genres = <String, int>{};
   late final List<String> top;
-  late final String detail;
+  int _longestStreak = 0;
+  DateTime? _bestDay;
+  int _peakMs = -1;
+  int? _topMonth;
+  String? _topGenre;
   final boundary = GlobalKey();
   final pages = PageController();
   int index = 0;
@@ -176,13 +180,11 @@ class _RewindViewState extends State<RewindView> {
         ?.key;
     final genre = genres.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    detail = [
-      '${ranked.length} canciones · ${artists.length} artistas',
-      'Mejor racha · $longest días',
-      if (peak > 0 && bestDay != null) 'Día más activo · ${date(bestDay)}',
-      if (month != null) 'Mes más activo · $month/${widget.year}',
-      if (genre.isNotEmpty) 'Género más escuchado · ${genre.first.key}',
-    ].join('\n');
+    _longestStreak = longest;
+    _bestDay = bestDay;
+    _peakMs = peak;
+    _topMonth = month;
+    _topGenre = genre.isEmpty ? null : genre.first.key;
     if (ranked.isNotEmpty) {
       widget.library.coverPalette(ranked.first.id).then((colors) {
         if (mounted) setState(() => coverColor = colors.firstOrNull);
@@ -220,7 +222,7 @@ class _RewindViewState extends State<RewindView> {
     ),
   );
 
-  Widget card() {
+  Widget card(AppLocalizations l10n) {
     final accent = auto
         ? coverColor ?? const Color(0xff647988)
         : const Color(0xff444958);
@@ -261,7 +263,7 @@ class _RewindViewState extends State<RewindView> {
                         height: 66,
                       ),
                       const SizedBox(width: 20),
-                      Text('RP Rewind ${widget.year}'),
+                      Text(l10n.rewindYearTitle(widget.year)),
                     ],
                   ),
                   if (!square)
@@ -276,7 +278,7 @@ class _RewindViewState extends State<RewindView> {
                       if (square) ...[cover, const SizedBox(width: 38)],
                       Expanded(
                         child: Text(
-                          '$minutes min',
+                          l10n.rewindMinutesShort(minutes),
                           style: TextStyle(
                             fontSize: square ? 86 : 120,
                             fontWeight: FontWeight.bold,
@@ -300,14 +302,19 @@ class _RewindViewState extends State<RewindView> {
                         ),
                       if (top.isNotEmpty)
                         Text(
-                          'Artista del año · ${names[top.first]}',
+                          l10n.rewindArtistOfYearLabel(names[top.first]!),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                     ],
                   ),
                   Text(
-                    'Desde el ${date(days.first)} · ${widget.library.profileName.isEmpty ? 'Mi año musical' : widget.library.profileName}',
+                    l10n.rewindSinceDate(
+                      date(days.first),
+                      widget.library.profileName.isEmpty
+                          ? l10n.rewindMyMusicalYear
+                          : widget.library.profileName,
+                    ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -321,6 +328,7 @@ class _RewindViewState extends State<RewindView> {
   }
 
   Future<void> export(bool share) async {
+    final l10n = context.l10n;
     setState(() => busy = true);
     try {
       await WidgetsBinding.instance.endOfFrame;
@@ -350,7 +358,7 @@ class _RewindViewState extends State<RewindView> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se pudo exportar el Rewind.')),
+          SnackBar(content: Text(l10n.rewindExportFailed)),
         );
       }
     } finally {
@@ -360,23 +368,33 @@ class _RewindViewState extends State<RewindView> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final first = ranked.firstOrNull;
     final winner = top.firstOrNull;
+    final detail = [
+      l10n.rewindSongsAndArtists(ranked.length, artists.length),
+      l10n.rewindBestStreak(_longestStreak),
+      if (_peakMs > 0 && _bestDay != null)
+        l10n.rewindMostActiveDay(date(_bestDay!)),
+      if (_topMonth != null)
+        l10n.rewindMostActiveMonth(_topMonth!, widget.year),
+      if (_topGenre != null) l10n.rewindTopGenre(_topGenre!),
+    ].join('\n');
     final slides = [
       slide(
-        'RP Rewind ${widget.year}',
-        '${widget.library.profileName.isEmpty ? 'Tu año musical' : widget.library.profileName}\nEscuchas desde el ${date(days.first)}',
+        l10n.rewindYearTitle(widget.year),
+        '${widget.library.profileName.isEmpty ? l10n.rewindYourMusicalYear : widget.library.profileName}\n${l10n.rewindListensSince(date(days.first))}',
       ),
-      slide('Tiempo de escucha', '$minutes minutos'),
+      slide(l10n.rewindListeningTime, l10n.rewindMinutesLong(minutes)),
       if (first != null)
         slide(
-          'Tu canción del año',
+          l10n.rewindYourSongOfYear,
           first.track.title,
           image: Artwork(id: first.id, library: widget.library, size: 180),
         ),
       if (winner != null)
         slide(
-          'Tu artista del año',
+          l10n.rewindYourArtistOfYear,
           names[winner]!,
           image: widget.library.artistPhotosEnabled
               ? ArtistPhoto(
@@ -388,7 +406,7 @@ class _RewindViewState extends State<RewindView> {
         ),
       if (first != null)
         slide(
-          'Top 5 de canciones',
+          l10n.top5Songs,
           ranked
               .take(5)
               .indexed
@@ -397,29 +415,29 @@ class _RewindViewState extends State<RewindView> {
         ),
       if (winner != null)
         slide(
-          'Top 5 de artistas',
+          l10n.top5Artists,
           top
               .take(5)
               .indexed
               .map((e) => '${e.$1 + 1}. ${names[e.$2]}')
               .join('\n'),
         ),
-      slide('Así escuchaste', detail),
+      slide(l10n.rewindHowYouListened, detail),
       Column(
         children: [
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: FittedBox(child: card()),
+              child: FittedBox(child: card(l10n)),
             ),
           ),
           Wrap(
             alignment: WrapAlignment.center,
             children: [
               for (final entry in {
-                1920: 'Historia',
-                1080: 'Cuadrado',
-                1350: 'Vertical',
+                1920: l10n.rewindFormatStory,
+                1080: l10n.rewindFormatSquare,
+                1350: l10n.rewindFormatPortrait,
               }.entries)
                 ChoiceChip(
                   label: Text(entry.value),
@@ -431,7 +449,7 @@ class _RewindViewState extends State<RewindView> {
             ],
           ),
           SwitchListTile(
-            title: const Text('Color de la carátula'),
+            title: Text(l10n.rewindCoverColor),
             value: auto,
             onChanged: busy ? null : (v) => setState(() => auto = v),
           ),
@@ -440,13 +458,13 @@ class _RewindViewState extends State<RewindView> {
               TextButton.icon(
                 onPressed: busy ? null : () => export(false),
                 icon: const Icon(Icons.download),
-                label: const Text('Guardar PNG'),
+                label: Text(l10n.rewindSavePng),
               ),
               if (Platform.isAndroid || Platform.isWindows)
                 TextButton.icon(
                   onPressed: busy ? null : () => export(true),
                   icon: const Icon(Icons.share),
-                  label: const Text('Compartir'),
+                  label: Text(l10n.shareAction),
                 ),
             ],
           ),
@@ -454,7 +472,7 @@ class _RewindViewState extends State<RewindView> {
       ),
     ];
     return Scaffold(
-      appBar: AppBar(title: Text('RP Rewind ${widget.year}')),
+      appBar: AppBar(title: Text(l10n.rewindYearTitle(widget.year))),
       body: SafeArea(
         child: Column(
           children: [

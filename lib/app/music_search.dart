@@ -1,21 +1,23 @@
 import 'package:flutter/material.dart';
 
+import '../artists/artist_portraits.dart';
 import '../domain/track.dart';
+import '../l10n/l10n.dart';
+import '../themes/theme_library.dart';
 import 'library_controller.dart';
 import 'music_app.dart' show Artwork;
 
-final _combiningAccents = RegExp(r'[\u0300\u0301\u0308]');
+final _combiningAccents = RegExp(r'[\u0300-\u036f]');
 
-String searchKey(String value) => value
-    .trim()
-    .toLowerCase()
-    .replaceAll('á', 'a')
-    .replaceAll('é', 'e')
-    .replaceAll('í', 'i')
-    .replaceAll('ó', 'o')
-    .replaceAll('ú', 'u')
-    .replaceAll('ü', 'u')
-    .replaceAll(_combiningAccents, '');
+String searchKey(String value) {
+  var result = value.trim().toLowerCase();
+  const accents = 'áàâäãçéèêëíìîïóòôöõúùûüñ';
+  const plain = 'aaaaaceeeeiiiiooooouuuun';
+  for (var i = 0; i < accents.length; i++) {
+    result = result.replaceAll(accents[i], plain[i]);
+  }
+  return result.replaceAll(_combiningAccents, '');
+}
 
 class MusicResults extends StatefulWidget {
   const MusicResults({
@@ -26,6 +28,7 @@ class MusicResults extends StatefulWidget {
     required this.open,
     required this.play,
     required this.menu,
+    this.extraBottomPadding = 0,
   });
   final LibraryController library;
   final String query;
@@ -33,6 +36,7 @@ class MusicResults extends StatefulWidget {
   final void Function(int, String) open;
   final void Function(List<Track>, int) play;
   final ValueChanged<Track> menu;
+  final double extraBottomPadding;
   @override
   State<MusicResults> createState() => _MusicResultsState();
 }
@@ -41,17 +45,21 @@ class _MusicResultsState extends State<MusicResults> {
   final expanded = <String>{};
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final library = widget.library;
     final query = widget.query;
+    final bottomPadding =
+        MediaQuery.paddingOf(context).bottom + widget.extraBottomPadding;
     if (query.isEmpty) {
       return ListView(
+        padding: EdgeInsets.only(bottom: bottomPadding),
         children: [
           if (library.recentSearches.isNotEmpty) ...[
             ListTile(
-              title: const Text('Búsquedas recientes'),
+              title: Text(l10n.recentSearches),
               trailing: TextButton(
                 onPressed: library.clearSearches,
-                child: const Text('Borrar historial'),
+                child: Text(l10n.clearHistory),
               ),
             ),
             for (final term in library.recentSearches)
@@ -61,9 +69,7 @@ class _MusicResultsState extends State<MusicResults> {
                 onTap: () => widget.repeat(term),
               ),
           ] else
-            const ListTile(
-              title: Text('Busca canciones, artistas, álbumes o listas'),
-            ),
+            ListTile(title: Text(l10n.searchPrompt)),
         ],
       );
     }
@@ -71,6 +77,7 @@ class _MusicResultsState extends State<MusicResults> {
     bool matches(String value) => words.every(searchKey(value).contains);
     final songs = <Track>[];
     final artists = <String, String>{};
+    final artistTracks = <String, String>{};
     final albums = <String, Track>{};
     for (final t in library.tracks) {
       if (matches('${t.title} ${t.artist} ${t.album} ${t.folder}')) {
@@ -78,7 +85,11 @@ class _MusicResultsState extends State<MusicResults> {
       }
       if (matches(t.artist)) {
         for (final artist in t.artists) {
-          if (matches(artist)) artists[Track.artistKey(artist)] = artist;
+          if (matches(artist)) {
+            final key = Track.artistKey(artist);
+            artists[key] = artist;
+            artistTracks.putIfAbsent(key, () => t.title);
+          }
         }
       }
       if (matches('${t.album} ${t.albumArtist}')) albums[t.albumKey] = t;
@@ -88,9 +99,14 @@ class _MusicResultsState extends State<MusicResults> {
       ..sort((a, b) => a.album.compareTo(b.album));
     final lists = library.playlists.keys.where(matches).toList()..sort();
     final sections = <Widget>[];
-    void section(String title, int count, Widget Function(int) tile) {
+    void section(
+      String key,
+      String title,
+      int count,
+      Widget Function(int) tile,
+    ) {
       if (count == 0) return;
-      final all = expanded.contains(title);
+      final all = expanded.contains(key);
       sections.add(
         SliverToBoxAdapter(
           child: ListTile(
@@ -104,12 +120,12 @@ class _MusicResultsState extends State<MusicResults> {
                 : TextButton(
                     onPressed: () => setState(() {
                       if (all) {
-                        expanded.remove(title);
+                        expanded.remove(key);
                       } else {
-                        expanded.add(title);
+                        expanded.add(key);
                       }
                     }),
-                    child: Text(all ? 'Ver menos' : 'Ver todo ($count)'),
+                    child: Text(all ? l10n.seeLess : l10n.seeAllCount(count)),
                   ),
           ),
         ),
@@ -122,7 +138,7 @@ class _MusicResultsState extends State<MusicResults> {
       );
     }
 
-    section('Canciones', songs.length, (i) {
+    section('songs', l10n.libraryCategorySongs, songs.length, (i) {
       final t = songs[i];
       return ListTile(
         leading: Artwork(id: t.id, library: library),
@@ -131,19 +147,19 @@ class _MusicResultsState extends State<MusicResults> {
         onTap: () => widget.play(songs, i),
         onLongPress: () => widget.menu(t),
         trailing: PopupMenuButton<String>(
-          tooltip: 'Opciones de la canción',
+          tooltip: l10n.songOptionsTooltip,
           icon: const Icon(Icons.more_horiz),
           itemBuilder: (_) => [
             PopupMenuItem(
               value: 'album',
-              child: Text('Ir al álbum · ${t.album}'),
+              child: Text(l10n.goToAlbumItem(t.album)),
             ),
             for (final artist in t.artists)
               PopupMenuItem(
                 value: 'artist:$artist',
-                child: Text('Ir al artista · $artist'),
+                child: Text(l10n.goToArtistItem(artist)),
               ),
-            const PopupMenuItem(value: 'more', child: Text('Más opciones')),
+            PopupMenuItem(value: 'more', child: Text(l10n.moreOptions)),
           ],
           onSelected: (action) {
             if (action == 'album') {
@@ -158,16 +174,24 @@ class _MusicResultsState extends State<MusicResults> {
       );
     });
     section(
-      'Artistas',
+      'artists',
+      l10n.libraryCategoryArtists,
       names.length,
       (i) => ListTile(
-        leading: const Icon(Icons.person_outline),
+        leading: library.artistPhotosEnabled
+            ? ArtistPhoto(
+                artist: names[i],
+                portraits: library.portraits,
+                trackTitle: artistTracks[Track.artistKey(names[i])],
+              )
+            : const ThemeIcon('artist', Icons.person_outline),
         title: Text(names[i]),
         onTap: () => widget.open(2, names[i]),
       ),
     );
     section(
-      'Álbumes',
+      'albums',
+      l10n.libraryCategoryAlbums,
       records.length,
       (i) => ListTile(
         leading: Artwork(id: records[i].id, library: library),
@@ -181,7 +205,8 @@ class _MusicResultsState extends State<MusicResults> {
       ),
     );
     section(
-      'Listas',
+      'playlists',
+      l10n.libraryCategoryPlaylists,
       lists.length,
       (i) => ListTile(
         leading: const Icon(Icons.queue_music),
@@ -189,7 +214,10 @@ class _MusicResultsState extends State<MusicResults> {
         onTap: () => widget.open(5, lists[i]),
       ),
     );
-    if (sections.isEmpty) return const Center(child: Text('No hay resultados'));
+    if (sections.isEmpty) return Center(child: Text(l10n.noResults));
+    if (bottomPadding > 0) {
+      sections.add(SliverToBoxAdapter(child: SizedBox(height: bottomPadding)));
+    }
     return CustomScrollView(
       key: ValueKey(query),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

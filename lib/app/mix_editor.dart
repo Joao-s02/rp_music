@@ -1,4 +1,5 @@
 import '../domain/mix_tone.dart';
+import '../l10n/l10n.dart';
 import '../themes/theme_library.dart';
 import 'library_controller.dart';
 import 'music_app.dart' show Artwork;
@@ -108,7 +109,7 @@ class _EditorState extends State<_Editor> {
     'Pasa-alto intenso': 85,
   };
   Widget presetChoices<T>(
-    Map<String, T> options,
+    List<(String, T)> options,
     T? active,
     void Function(T) apply,
   ) {
@@ -116,16 +117,16 @@ class _EditorState extends State<_Editor> {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          for (final option in options.entries)
+          for (final option in options)
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
-                label: Text(option.key),
-                selected: active == option.value,
+                label: Text(option.$1),
+                selected: active == option.$2,
                 onSelected: (_) => setState(() {
                   dirty = true;
                   preset = 'Personalizado';
-                  apply(option.value);
+                  apply(option.$2);
                 }),
               ),
             ),
@@ -305,7 +306,7 @@ class _EditorState extends State<_Editor> {
         if (active()) {
           await stop();
           if (mounted) {
-            setState(() => error = 'Se interrumpió la escucha previa.');
+            setState(() => error = context.l10n.mixPreviewInterrupted);
           }
         }
       }
@@ -364,7 +365,7 @@ class _EditorState extends State<_Editor> {
       if (active()) {
         await stop();
         if (mounted) {
-          setState(() => error = 'No se pudo reproducir esta transición.');
+          setState(() => error = context.l10n.mixTransitionPlayFailed);
         }
       }
     }
@@ -417,7 +418,20 @@ class _EditorState extends State<_Editor> {
               if (period > 0) Text('${(60000 / period).round()} BPM'),
               if (data != null && data.key > 0 && data.key <= 24)
                 Text(
-                  '${const ['Do', 'Do♯', 'Re', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'La♭', 'La', 'Si♭', 'Si'][(data.key - 1) % 12]} ${data.key <= 12 ? 'mayor' : 'menor'}',
+                  '${[
+                    context.l10n.noteC,
+                    context.l10n.noteCSharp,
+                    context.l10n.noteD,
+                    context.l10n.noteEFlat,
+                    context.l10n.noteE,
+                    context.l10n.noteF,
+                    context.l10n.noteFSharp,
+                    context.l10n.noteG,
+                    context.l10n.noteAFlat,
+                    context.l10n.noteA,
+                    context.l10n.noteBFlat,
+                    context.l10n.noteB,
+                  ][(data.key - 1) % 12]} ${data.key <= 12 ? context.l10n.mixMajor : context.l10n.mixMinor}',
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
             ],
@@ -477,8 +491,8 @@ class _EditorState extends State<_Editor> {
                     : Center(
                         child: Text(
                           snapshot.connectionState == ConnectionState.waiting
-                              ? 'Leyendo audio…'
-                              : 'Onda no disponible',
+                              ? context.l10n.mixReadingAudio
+                              : context.l10n.mixWaveUnavailable,
                         ),
                       ),
               ),
@@ -526,12 +540,19 @@ class _EditorState extends State<_Editor> {
                         children: [
                           ListTile(
                             title: Text(
-                              '${incoming ? 'Entrada' : 'Salida'} · Paso ${i + 1}',
+                              context.l10n.mixStep(
+                                incoming
+                                    ? context.l10n.mixEntry
+                                    : context.l10n.mixExit,
+                                i + 1,
+                              ),
                             ),
                           ),
                           for (final v in [0, 25, 50, 75, 100])
                             ListTile(
-                              title: Text(v == 0 ? 'Silencio' : '$v %'),
+                              title: Text(
+                                v == 0 ? context.l10n.mixSilence : '$v %',
+                              ),
                               selected:
                                   v ==
                                   (incoming
@@ -565,7 +586,9 @@ class _EditorState extends State<_Editor> {
     final cue = incoming ? entry : start;
     return Row(
       children: [
-        Text(incoming ? 'Entrada' : 'Inicio del cruce'),
+        Text(
+          incoming ? context.l10n.mixEntry : context.l10n.mixCrossfadeStart,
+        ),
         Expanded(
           child: Slider(
             value: cue.toDouble(),
@@ -600,338 +623,385 @@ class _EditorState extends State<_Editor> {
     }
   }
 
+  String _presetLabel(String name, AppLocalizations l10n) => switch (name) {
+    'Fundido' => l10n.mixFade,
+    'Onda' => l10n.mixPresetWave,
+    'Corte' => l10n.mixPresetCut,
+    'Corte rítmico' => l10n.mixPresetRhythmicCut,
+    _ => name,
+  };
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Editar mezcla')),
-    bottomNavigationBar: maxSeconds < 1
-        ? null
-        : SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    icon: ThemeIcon(
-                      previewing ? 'stop' : 'repeat',
-                      previewing ? Icons.stop : Icons.loop,
-                    ),
-                    label: Text(
-                      previewing ? 'Detener previa' : 'Escuchar en bucle',
-                    ),
-                    onPressed: () async {
-                      if (previewing) {
-                        await stop();
-                        if (mounted) setState(() {});
-                      } else {
-                        await preview();
-                      }
-                    },
-                  ),
-                  FilledButton(
-                    onPressed: dirty ? save : null,
-                    child: const Text('Guardar mezcla'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                tooltip: 'Transición anterior',
-                onPressed: index > 0 ? () => move(-1) : null,
-                icon: const Icon(Icons.chevron_left),
-              ),
-              Text('Transición ${index + 1} de ${widget.tracks.length - 1}'),
-              IconButton(
-                tooltip: 'Siguiente transición',
-                onPressed: index + 2 < widget.tracks.length
-                    ? () => move(1)
-                    : null,
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ],
-          ),
-          if (maxSeconds < 1)
-            const Text(
-              'Se necesita la duración de ambas canciones para editar esta transición.',
-            )
-          else ...[
-            deck(a, false),
-            deck(b, true),
-            FutureBuilder<MixOverview?>(
-              future: overview(a),
-              builder: (_, snapshot) {
-                final period = (snapshot.data?.grid ?? 0) >> 16;
-                return Wrap(
-                  spacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.editMix)),
+      bottomNavigationBar: maxSeconds < 1
+          ? null
+          : SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    if (period > 0)
-                      for (final count in [1, 2, 4, 8, 16])
-                        ChoiceChip(
-                          label: Text('$count comp.'),
-                          selected: bars == count,
-                          onSelected: period * 4 * count <= maxSeconds * 1000
-                              ? (_) => length(period * 4 * count, count)
-                              : null,
-                        ),
-                    ActionChip(
+                    OutlinedButton.icon(
+                      icon: ThemeIcon(
+                        previewing ? 'stop' : 'repeat',
+                        previewing ? Icons.stop : Icons.loop,
+                      ),
                       label: Text(
-                        '${(durationMs / 1000).toStringAsFixed(1)} s',
+                        previewing ? l10n.mixStopPreview : l10n.mixLoopPreview,
                       ),
                       onPressed: () async {
-                        final result = await showModalBottomSheet<int>(
-                          context: context,
-                          builder: (ctx) {
-                            var value = (durationMs / 1000).round().clamp(
-                              1,
-                              maxSeconds,
-                            );
-                            return StatefulBuilder(
-                              builder: (_, update) => SafeArea(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    ListTile(
-                                      title: Text('Duración · $value s'),
-                                    ),
-                                    Slider(
-                                      min: 1,
-                                      max: math.max(2, maxSeconds).toDouble(),
-                                      divisions: math.max(1, maxSeconds - 1),
-                                      value: value.toDouble(),
-                                      onChanged: maxSeconds <= 1
-                                          ? null
-                                          : (v) =>
-                                                update(() => value = v.round()),
-                                    ),
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(ctx, value),
-                                      child: const Text('Aplicar'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        );
-                        if (result != null && mounted) length(result * 1000, 0);
+                        if (previewing) {
+                          await stop();
+                          if (mounted) setState(() {});
+                        } else {
+                          await preview();
+                        }
                       },
                     ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Transición completa',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final name in MixStyle.presets.keys)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(name),
-                        selected: preset == name,
-                        onSelected: (_) => usePreset(name),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SegmentedButton<String>(
-                segments: [
-                  for (final label in [
-                    'Volumen',
-                    'Ecualizador',
-                    'Efectos',
-                    'Posición',
-                  ])
-                    ButtonSegment(value: label, label: Text(label)),
-                ],
-                selected: {section},
-                showSelectedIcon: false,
-                onSelectionChanged: (v) => setState(() => section = v.first),
-              ),
-            ),
-            if (section == 'Volumen') ...[
-              Text(
-                'Preajustes de volumen · ambas pistas',
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-              presetChoices(
-                volumePresets,
-                pattern == null ? (outShape, inShape, power) : null,
-                (v) {
-                  pattern = null;
-                  outShape = v.$1;
-                  inShape = v.$2;
-                  power = v.$3;
-                },
-              ),
-            ],
-            if (section != 'Posición')
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final inLane in [false, true])
-                    ChoiceChip(
-                      label: Text(inLane ? 'Entrada' : 'Salida'),
-                      selected: incomingLane == inLane,
-                      onSelected: (_) => setState(() => incomingLane = inLane),
-                    ),
-                ],
-              ),
-            if (section == 'Volumen') ...[
-              SwitchListTile(
-                title: const Text('Volumen por pasos'),
-                value: pattern != null,
-                onChanged: (on) => edit(() {
-                  preset = 'Personalizado';
-                  pattern = on ? MixPattern.alternating() : null;
-                }),
-              ),
-              if (pattern == null)
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Lineal')),
-                    ButtonSegment(
-                      value: true,
-                      label: Text('Potencia constante'),
+                    FilledButton(
+                      onPressed: dirty ? save : null,
+                      child: Text(l10n.mixSave),
                     ),
                   ],
-                  selected: {power},
-                  onSelectionChanged: (v) => edit(() {
-                    preset = 'Personalizado';
-                    power = v.first;
-                  }),
                 ),
-            ],
-            if (section == 'Volumen' && pattern == null) ...[
-              Text(incomingLane ? 'Curva de entrada' : 'Curva de salida'),
-              Slider(
-                min: -2,
-                max: 2,
-                divisions: 16,
-                value: math.log(incomingLane ? inShape : outShape) / math.ln2,
-                onChanged: (v) => setState(() {
-                  dirty = true;
-                  preset = 'Personalizado';
-                  final shape = math.pow(2, v).toDouble();
-                  if (incomingLane) {
-                    inShape = shape;
-                  } else {
-                    outShape = shape;
-                  }
-                }),
               ),
-            ],
-            if (section == 'Volumen' && pattern != null)
-              stepControls(incomingLane),
-            if (section == 'Posición') ...[
-              positionControl(a, false),
-              positionControl(b, true),
-            ],
-            if (section == 'Ecualizador') ...[
-              Text(
-                'Preajustes de ecualizador',
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-              presetChoices(
-                eqPresets,
-                (selectedTone.low, selectedTone.mid, selectedTone.high),
-                (v) {
-                  applyLaneTone(
-                    MixTone(
-                      low: v.$1,
-                      mid: v.$2,
-                      high: v.$3,
-                      sweep: selectedTone.sweep,
-                    ),
+            ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  tooltip: l10n.mixPrevTransition,
+                  onPressed: index > 0 ? () => move(-1) : null,
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Text(
+                  l10n.mixTransitionCounter(
+                    index + 1,
+                    widget.tracks.length - 1,
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.mixNextTransition,
+                  onPressed: index + 2 < widget.tracks.length
+                      ? () => move(1)
+                      : null,
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+            if (maxSeconds < 1)
+              Text(l10n.mixNeedsDurations)
+            else ...[
+              deck(a, false),
+              deck(b, true),
+              FutureBuilder<MixOverview?>(
+                future: overview(a),
+                builder: (_, snapshot) {
+                  final period = (snapshot.data?.grid ?? 0) >> 16;
+                  return Wrap(
+                    spacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (period > 0)
+                        for (final count in [1, 2, 4, 8, 16])
+                          ChoiceChip(
+                            label: Text(l10n.mixBarsCount(count)),
+                            selected: bars == count,
+                            onSelected: period * 4 * count <= maxSeconds * 1000
+                                ? (_) => length(period * 4 * count, count)
+                                : null,
+                          ),
+                      ActionChip(
+                        label: Text(
+                          '${(durationMs / 1000).toStringAsFixed(1)} s',
+                        ),
+                        onPressed: () async {
+                          final result = await showModalBottomSheet<int>(
+                            context: context,
+                            builder: (ctx) {
+                              var value = (durationMs / 1000).round().clamp(
+                                1,
+                                maxSeconds,
+                              );
+                              return StatefulBuilder(
+                                builder: (_, update) => SafeArea(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ListTile(
+                                        title: Text(
+                                          l10n.mixDurationSeconds(value),
+                                        ),
+                                      ),
+                                      Slider(
+                                        min: 1,
+                                        max: math.max(2, maxSeconds).toDouble(),
+                                        divisions: math.max(1, maxSeconds - 1),
+                                        value: value.toDouble(),
+                                        onChanged: maxSeconds <= 1
+                                            ? null
+                                            : (v) => update(
+                                                () => value = v.round(),
+                                              ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, value),
+                                        child: Text(l10n.apply),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                          if (result != null && mounted) {
+                            length(result * 1000, 0);
+                          }
+                        },
+                      ),
+                    ],
                   );
                 },
               ),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final (i, label) in [
-                    'Graves',
-                    'Medios',
-                    'Agudos',
-                  ].indexed)
-                    ChoiceChip(
-                      label: Text(label),
-                      selected: eqBand == i,
-                      onSelected: (_) => setState(() => eqBand = i),
+              const SizedBox(height: 8),
+              Text(
+                l10n.mixFullTransition,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final name in MixStyle.presets.keys)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(_presetLabel(name, l10n)),
+                          selected: preset == name,
+                          onSelected: (_) => usePreset(name),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SegmentedButton<String>(
+                  segments: [
+                    for (final (key, label) in [
+                      ('Volumen', l10n.mixVolume),
+                      ('Ecualizador', l10n.mixEqualizer),
+                      ('Efectos', l10n.mixEffects),
+                      ('Posición', l10n.mixPosition),
+                    ])
+                      ButtonSegment(value: key, label: Text(label)),
+                  ],
+                  selected: {section},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (v) => setState(() => section = v.first),
+                ),
+              ),
+              if (section == 'Volumen') ...[
+                Text(
+                  l10n.mixVolPresetsBoth,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                presetChoices(
+                  [
+                    (l10n.mixVolUniform, volumePresets['Uniforme']!),
+                    (l10n.mixVolSmooth, volumePresets['Suave']!),
+                    (l10n.mixVolLateIn, volumePresets['Entrada tardía']!),
+                    (l10n.mixVolQuickOut, volumePresets['Salida rápida']!),
+                  ],
+                  pattern == null ? (outShape, inShape, power) : null,
+                  (v) {
+                    pattern = null;
+                    outShape = v.$1;
+                    inShape = v.$2;
+                    power = v.$3;
+                  },
+                ),
+              ],
+              if (section != 'Posición')
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final inLane in [false, true])
+                      ChoiceChip(
+                        label: Text(inLane ? l10n.mixEntry : l10n.mixExit),
+                        selected: incomingLane == inLane,
+                        onSelected: (_) =>
+                            setState(() => incomingLane = inLane),
+                      ),
+                  ],
+                ),
+              if (section == 'Volumen') ...[
+                SwitchListTile(
+                  title: Text(l10n.mixVolBySteps),
+                  value: pattern != null,
+                  onChanged: (on) => edit(() {
+                    preset = 'Personalizado';
+                    pattern = on ? MixPattern.alternating() : null;
+                  }),
+                ),
+                if (pattern == null)
+                  SegmentedButton<bool>(
+                    segments: [
+                      ButtonSegment(value: false, label: Text(l10n.mixLinear)),
+                      ButtonSegment(
+                        value: true,
+                        label: Text(l10n.mixEqualPower),
+                      ),
+                    ],
+                    selected: {power},
+                    onSelectionChanged: (v) => edit(() {
+                      preset = 'Personalizado';
+                      power = v.first;
+                    }),
+                  ),
+              ],
+              if (section == 'Volumen' && pattern == null) ...[
+                Text(incomingLane ? l10n.mixInCurve : l10n.mixOutCurve),
+                Slider(
+                  min: -2,
+                  max: 2,
+                  divisions: 16,
+                  value: math.log(incomingLane ? inShape : outShape) / math.ln2,
+                  onChanged: (v) => setState(() {
+                    dirty = true;
+                    preset = 'Personalizado';
+                    final shape = math.pow(2, v).toDouble();
+                    if (incomingLane) {
+                      inShape = shape;
+                    } else {
+                      outShape = shape;
+                    }
+                  }),
+                ),
+              ],
+              if (section == 'Volumen' && pattern != null)
+                stepControls(incomingLane),
+              if (section == 'Posición') ...[
+                positionControl(a, false),
+                positionControl(b, true),
+              ],
+              if (section == 'Ecualizador') ...[
+                Text(
+                  l10n.mixEqPresets,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                presetChoices(
+                  [
+                    (l10n.mixEqFlat, eqPresets['Plano']!),
+                    (l10n.mixEqReduceBass, eqPresets['Reducir graves']!),
+                    (l10n.mixEqBoostMids, eqPresets['Resaltar medios']!),
+                    (l10n.mixEqSoftenTreble, eqPresets['Suavizar agudos']!),
+                  ],
+                  (selectedTone.low, selectedTone.mid, selectedTone.high),
+                  (v) {
+                    applyLaneTone(
+                      MixTone(
+                        low: v.$1,
+                        mid: v.$2,
+                        high: v.$3,
+                        sweep: selectedTone.sweep,
+                      ),
+                    );
+                  },
+                ),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final (i, label) in [
+                      l10n.eqPresetBass,
+                      l10n.mixMids,
+                      l10n.eqPresetTreble,
+                    ].indexed)
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: eqBand == i,
+                        onSelected: (_) => setState(() => eqBand = i),
+                      ),
+                  ],
+                ),
+                Text('${selectedTone.values[eqBand]} dB'),
+                Slider(
+                  min: -12,
+                  max: 12,
+                  divisions: 24,
+                  value: selectedTone.values[eqBand].toDouble(),
+                  onChanged: (v) => setTone(eqBand, v.round()),
+                ),
+              ],
+              if (section == 'Efectos') ...[
+                Text(
+                  l10n.mixEffectsPresets,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                presetChoices(
+                  [
+                    (l10n.mixFxNone, effectPresets['Sin efecto']!),
+                    (l10n.mixFxSoftLowPass, effectPresets['Pasa-bajo suave']!),
+                    (
+                      l10n.mixFxStrongLowPass,
+                      effectPresets['Pasa-bajo intenso']!,
                     ),
-                ],
+                    (l10n.mixFxSoftHighPass, effectPresets['Pasa-alto suave']!),
+                    (
+                      l10n.mixFxStrongHighPass,
+                      effectPresets['Pasa-alto intenso']!,
+                    ),
+                  ],
+                  selectedTone.sweep,
+                  (v) => applyLaneTone(selectedTone.change(3, v)),
+                ),
+                Text(
+                  selectedTone.sweep == 0
+                      ? l10n.mixNoFilter
+                      : selectedTone.sweep < 0
+                      ? l10n.mixLowPassPercent(-selectedTone.sweep)
+                      : l10n.mixHighPassPercent(selectedTone.sweep),
+                ),
+                Slider(
+                  min: -100,
+                  max: 100,
+                  divisions: 40,
+                  value: selectedTone.sweep.toDouble(),
+                  onChanged: (v) => setTone(3, v.round()),
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () async {
+                  await stop();
+                  await widget.audio.resetTransition(a, b);
+                  if (widget.playlist == null) {
+                    await widget.audio.setMixer(true);
+                  }
+                  if (mounted) setState(load);
+                },
+                child: Text(l10n.mixUseAuto),
               ),
-              Text('${selectedTone.values[eqBand]} dB'),
-              Slider(
-                min: -12,
-                max: 12,
-                divisions: 24,
-                value: selectedTone.values[eqBand].toDouble(),
-                onChanged: (v) => setTone(eqBand, v.round()),
-              ),
+              if (error != null) Text(error!),
             ],
-            if (section == 'Efectos') ...[
-              Text(
-                'Preajustes de efectos',
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-              presetChoices(
-                effectPresets,
-                selectedTone.sweep,
-                (v) => applyLaneTone(selectedTone.change(3, v)),
-              ),
-              Text(
-                selectedTone.sweep == 0
-                    ? 'Sin filtro'
-                    : selectedTone.sweep < 0
-                    ? 'Pasa-bajo · ${-selectedTone.sweep} %'
-                    : 'Pasa-alto · ${selectedTone.sweep} %',
-              ),
-              Slider(
-                min: -100,
-                max: 100,
-                divisions: 40,
-                value: selectedTone.sweep.toDouble(),
-                onChanged: (v) => setTone(3, v.round()),
-              ),
-            ],
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: () async {
-                await stop();
-                await widget.audio.resetTransition(a, b);
-                if (widget.playlist == null) await widget.audio.setMixer(true);
-                if (mounted) setState(load);
-              },
-              child: const Text('Usar automático'),
-            ),
-            if (error != null) Text(error!),
           ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Wave extends CustomPainter {

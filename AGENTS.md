@@ -12,6 +12,10 @@ El usuario autorizó sustituir el código alfa por un proyecto nuevo, pero pidi�
 
 Comunicar en español y explicar decisiones de forma accesible: el usuario está aprendiendo Flutter y Dart.
 
+## Enfoque exclusivo en Android (Windows en pausa)
+
+Las nuevas versiones de RP Music deben trabajarse y centrarse exclusivamente en **Android**. La versión de **Windows queda en pausa por tiempo indefinido**: no tocar, modificar ni adaptar el código específico de Windows (como `windows/` o rutas exclusivas de escritorio), ni incluir compilaciones de Windows en futuras releases; dejar ese código intacto tal como está desde `v0.7.2`, salvo instrucción expresa del usuario.
+
 ## Nombres de ramas Git
 
 Regla obligatoria: nunca crear ni renombrar una rama de RP Music para que empiece con `codex/`. Usar nombres descriptivos del trabajo, por ejemplo `feat/cola-editable`, `fix/restaurar-reproduccion` o `release/0.4.3`. Esta regla no implica renombrar ramas existentes.

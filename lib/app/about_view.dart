@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/l10n.dart';
 import 'app_version.dart';
 import 'license_documents.dart';
 import 'app_icon.dart';
@@ -45,13 +46,14 @@ class AboutView extends StatelessWidget {
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo abrir el enlace de GitHub.')),
+        SnackBar(content: Text(context.l10n.aboutGithubLinkFailed)),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -70,29 +72,29 @@ class AboutView extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              Text('RP Music', style: theme.textTheme.headlineSmall),
+              Text(l10n.appName, style: theme.textTheme.headlineSmall),
               const SizedBox(height: 4),
-              const Text('Versión $appVersion · Beta'),
+              Text(l10n.aboutVersionBeta(appVersion)),
             ],
           ),
         ),
         SettingsSection(
-          title: 'Desarrollo',
+          title: l10n.aboutDevelopment,
           children: [
             for (final (link, role, avatar) in [
               (
                 _ProjectLink.profile,
-                'Creador y desarrollador',
+                l10n.aboutCreatorDeveloper,
                 'developer-avatar.jpg',
               ),
               (
                 _ProjectLink.santander,
-                'Tester de Android',
+                l10n.aboutAndroidTester,
                 'santander2023-avatar.jpg',
               ),
               (
                 _ProjectLink.jhon,
-                'Tester de Android',
+                l10n.aboutAndroidTester,
                 'jhon-mvp25x-avatar.jpg',
               ),
             ])
@@ -119,54 +121,54 @@ class AboutView extends StatelessWidget {
           ],
         ),
         SettingsSection(
-          title: 'Enlaces',
+          title: l10n.aboutLinks,
           children: [
             ListTile(
               leading: const SettingsIcon(Icons.code_rounded),
-              title: const Text('Código fuente'),
+              title: Text(l10n.aboutSourceCode),
               trailing: const Icon(Icons.open_in_new, size: 18),
               onTap: () => _open(context, _ProjectLink.source),
             ),
             ListTile(
               leading: const SettingsIcon(Icons.bug_report_outlined),
-              title: const Text('Reportar un problema'),
+              title: Text(l10n.aboutReportIssue),
               trailing: const Icon(Icons.open_in_new, size: 18),
               onTap: () => _open(context, _ProjectLink.issues),
             ),
           ],
         ),
         SettingsSection(
-          title: 'Licencias',
+          title: l10n.aboutLicenses,
           children: [
             ListTile(
               leading: const SettingsIcon(Icons.description_outlined),
-              title: const Text('Licencia y avisos'),
+              title: Text(l10n.aboutLicenseAndNotices),
               trailing: const Icon(Icons.chevron_right),
-              subtitle: const Text('GPL-3.0-or-later y avisos de terceros'),
+              subtitle: Text(l10n.aboutLicenseSubtitle),
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
                   builder: (context) => Scaffold(
-                    appBar: AppBar(title: const Text('Licencias')),
+                    appBar: AppBar(title: Text(l10n.aboutLicenses)),
                     body: SafeArea(
                       child: SettingsList(
                         children: [
                           SettingsSection(
-                            title: 'Documentos',
+                            title: l10n.aboutDocuments,
                             children: [
                               for (final (title, file) in [
-                                ('Licencia de RP Music', 'LICENSE'),
+                                (l10n.aboutRpMusicLicense, 'LICENSE'),
                                 (
-                                  'Avisos de terceros',
+                                  l10n.aboutThirdPartyNotices,
                                   'THIRD_PARTY_NOTICES.md',
                                 ),
                                 if (Platform.isAndroid)
                                   (
-                                    'Componentes de Android',
+                                    l10n.aboutAndroidComponents,
                                     'android/app/src/main/assets/licenses/ANDROID-THIRD-PARTY-NOTICES.md',
                                   ),
                                 if (Platform.isWindows)
                                   (
-                                    'Audio de Windows',
+                                    l10n.aboutWindowsAudio,
                                     'third_party/windows_audio/NOTICE.md',
                                   ),
                               ])
@@ -186,14 +188,12 @@ class AboutView extends StatelessWidget {
                                 leading: const SettingsIcon(
                                   Icons.inventory_2_outlined,
                                 ),
-                                title: const Text('Bibliotecas y recursos'),
-                                subtitle: const Text(
-                                  'Licencias por componente',
-                                ),
+                                title: Text(l10n.aboutLibrariesAndResources),
+                                subtitle: Text(l10n.aboutLicensesByComponent),
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: () => showLicensePage(
                                   context: context,
-                                  applicationName: 'RP Music',
+                                  applicationName: l10n.appName,
                                   applicationVersion: appVersion,
                                 ),
                               ),

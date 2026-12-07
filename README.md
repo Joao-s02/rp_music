@@ -6,9 +6,13 @@
 
 **Your music. Your rules.**
 
-A free, open-source local music player for **Android and Windows**.
+A free, open-source local music player for **Android** *(Windows version paused indefinitely)*.
 
-[Download RP Music](https://github.com/Joao-s02/rp_music/releases/latest) · [Watch the trailer](https://youtu.be/lobwRKtXv-M) · [User guide (Spanish)](docs/USO.md) · [Release notes](https://github.com/Joao-s02/rp_music/releases)
+[![Android Latest Release](https://img.shields.io/github/v/release/Joao-s02/rp_music?style=for-the-badge&logo=android&logoColor=white&label=Android&color=3DDC84)](https://github.com/Joao-s02/rp_music/releases/latest)
+[![Windows Last Release (Paused)](https://img.shields.io/badge/Windows-v0.7.2%20(Paused)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Joao-s02/rp_music/releases/tag/v0.7.2)
+[![Watch the trailer](https://img.shields.io/badge/Trailer-YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/lobwRKtXv-M)
+
+[User guide (Spanish)](docs/USO.md) · [All releases](https://github.com/Joao-s02/rp_music/releases)
 
 <br>
 
@@ -28,15 +32,31 @@ Play the music you already have on your phone or PC. Fine-tune the transition be
 
 ## Download and install
 
-Choose a file from the **[latest release](https://github.com/Joao-s02/rp_music/releases/latest)**. RP Music is currently in beta.
+> [!NOTE]
+> **Windows version paused indefinitely:** Development and upcoming releases are focused exclusively on **Android**. Starting from the next version after `v0.7.2`, new releases will only include Android packages.
+
+### Android (Latest release)
+
+[![Android Latest Release](https://img.shields.io/github/v/release/Joao-s02/rp_music?style=for-the-badge&logo=android&logoColor=white&label=Android%20Latest&color=3DDC84)](https://github.com/Joao-s02/rp_music/releases/latest)
+
+Choose an APK from the **[latest Android release](https://github.com/Joao-s02/rp_music/releases/latest)**. RP Music is currently in beta.
 
 | Platform | File | Installation |
 | --- | --- | --- |
 | Android ARM64 | `*-android-arm64.apk` | Choose this smaller download if your device uses ARM64. Open the APK to install it. |
 | Android universal | `*-android.apk` | Open this APK if you're unsure which architecture your phone uses. |
-| Windows x64 | `*-windows-x64.zip` | Extract the entire archive and run `rp_music.exe`. |
 
-To update on Android, install the new APK over the existing version. On Windows, close RP Music before extracting the new release. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt` on the release page.
+To update on Android, install the new APK over the existing version.
+
+### Windows (Paused — Last available release: `v0.7.2`)
+
+[![Windows Last Release (Paused)](https://img.shields.io/badge/Windows-v0.7.2%20(Paused)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Joao-s02/rp_music/releases/tag/v0.7.2)
+
+| Platform | File | Installation |
+| --- | --- | --- |
+| Windows x64 | `RP-Music-0.7.2-windows-x64.zip` | Download from **[v0.7.2](https://github.com/Joao-s02/rp_music/releases/tag/v0.7.2)**, extract the entire archive, and run `rp_music.exe`. |
+
+To verify any download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt` on the corresponding release page.
 
 ## Explore your collection
 
@@ -55,7 +75,7 @@ RP remembers the mix for that pair of tracks in that order. You can also fine-tu
 - **Synced lyrics** with four styles and progressive highlighting when word timings are available.
 - **Themes and colors** including Liquid Glass, AMOLED mode, and colors that adapt to the cover art.
 - **Appearance settings** to resize the interface and turn off animations.
-- **Android widgets** and **Windows keyboard shortcuts** for playback control.
+- **Android widgets** for playback control *(and **Windows keyboard shortcuts** in the `v0.7.2` Windows release)*.
 
 ## Your listening history
 

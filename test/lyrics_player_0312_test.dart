@@ -116,7 +116,7 @@ void main() {
       expect(find.byType(SingleChildScrollView), findsNothing);
       expect(find.byType(VolumeControl), findsNothing);
       expect(find.text('Archivo local'), findsNothing);
-      expect(find.byTooltip('Cambiar salida de audio'), findsOneWidget);
+      expect(find.byTooltip('Salida de audio'), findsOneWidget);
       final cover = find.byType(TrackSwipe);
       final bounds = tester.getRect(cover);
       final navigator = Navigator.of(tester.element(cover));
@@ -131,7 +131,9 @@ void main() {
       await tester.drag(cover, const Offset(-170, 35));
       await tester.pumpAndSettle();
       expect(audio.index, 1);
-      await tester.tap(find.byTooltip('Volumen'));
+      await tester.tap(find.byTooltip('Opciones del reproductor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Volumen'));
       await tester.pumpAndSettle();
       expect(find.byType(VolumeControl), findsOneWidget);
       Navigator.of(tester.element(find.byType(VolumeControl))).pop();

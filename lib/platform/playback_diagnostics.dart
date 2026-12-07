@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/app_version.dart';
+import '../l10n/l10n.dart';
 import '../playback/music_handler.dart';
 import 'android_notifications.dart';
 
@@ -27,34 +28,51 @@ class DiagnosticsDialog extends StatefulWidget {
 }
 
 class _DiagnosticsDialogState extends State<DiagnosticsDialog> {
-  String text = 'Consultando…';
+  String text = '';
   String? status;
   bool busy = false;
+  bool _initialized = false;
+
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialized) return;
+    _initialized = true;
+    text = context.l10n.diagnosticsConsulting;
     refresh();
   }
 
   Future<void> refresh() async {
+    final l10n = context.l10n;
     final native = <String, dynamic>{};
     try {
       native.addAll(await widget.notifications?.diagnostics() ?? {});
     } catch (_) {
-      native['consulta'] = 'No disponible';
+      native['query'] = l10n.diagnosticsUnavailable;
     }
     if (!mounted) return;
     final state = widget.audio.playbackState.value;
     setState(() {
       text = [
-        'RP Music $appVersion+$appBuild · diagnóstico multimedia',
+        l10n.diagnosticsHeader('$appVersion+$appBuild'),
         'UTC: ${DateTime.now().toUtc().toIso8601String()}',
-        'Reproducción: ${state.playing ? 'activa' : 'pausada'}',
-        'Audio: ${state.processingState.name}; posición: ${state.position.inSeconds}s; cola: ${widget.audio.tracks.length}; índice: ${widget.audio.index}',
+        l10n.diagnosticsPlaybackState(
+          state.playing ? l10n.diagnosticsActive : l10n.diagnosticsPaused,
+        ),
+        l10n.diagnosticsAudioLine(
+          state.processingState.name,
+          state.position.inSeconds,
+          widget.audio.tracks.length,
+          widget.audio.index,
+        ),
         for (final entry in native.entries) '${entry.key}: ${entry.value}',
-        'Último error del servicio: ${widget.audio.lastSystemError ?? 'ninguno registrado'}',
-        'Último error de audio: ${widget.audio.lastPlaybackError ?? 'ninguno registrado'}',
-        'Eventos recientes (sesión actual):',
+        l10n.diagnosticsLastSystemError(
+          widget.audio.lastSystemError ?? l10n.diagnosticsNoneRecorded,
+        ),
+        l10n.diagnosticsLastPlaybackError(
+          widget.audio.lastPlaybackError ?? l10n.diagnosticsNoneRecorded,
+        ),
+        l10n.diagnosticsRecentEvents,
         ...widget.audio.diagnosticEvents,
       ].join('\n');
       status = null;
@@ -69,7 +87,7 @@ class _DiagnosticsDialogState extends State<DiagnosticsDialog> {
       if (mounted) setState(() => status = value);
     } catch (_) {
       if (mounted) {
-        setState(() => status = 'No se pudo completar la operación.');
+        setState(() => status = context.l10n.diagnosticsOperationFailed);
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -77,80 +95,85 @@ class _DiagnosticsDialogState extends State<DiagnosticsDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Diagnóstico multimedia'),
-    content: SizedBox(
-      width: 560,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SelectableText(text),
-            if (status != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(status!),
-              ),
-          ],
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.mediaDiagnostics),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(text),
+              if (status != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(status!),
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: busy
-            ? null
-            : () => perform(() async {
-                await Clipboard.setData(ClipboardData(text: text));
-                return 'Texto copiado.';
-              }),
-        child: const Text('Copiar texto'),
-      ),
-      TextButton(
-        onPressed: busy
-            ? null
-            : () => perform(() async {
-                final saved = await FilePicker.saveFile(
-                  fileName: 'RP-Music-diagnostico.txt',
-                  bytes: Uint8List.fromList(utf8.encode(text)),
-                  mimeType: 'text/plain',
-                );
-                return saved == null
-                    ? 'Exportación cancelada.'
-                    : 'Log exportado.';
-              }),
-        child: const Text('Exportar log'),
-      ),
-      TextButton(
-        onPressed: busy
-            ? null
-            : () => perform(() async {
-                final selected = await FilePicker.pickFile(
-                  type: FileType.custom,
-                  allowedExtensions: ['txt', 'log'],
-                );
-                if (selected?.path == null) return 'Importación cancelada.';
-                final file = File(selected!.path!);
-                if (await file.length() > 256 * 1024) {
-                  return 'El log supera 256 KB.';
-                }
-                final value = utf8.decode(
-                  await file.readAsBytes(),
-                  allowMalformed: true,
-                );
-                if (mounted) setState(() => text = value);
-                return 'Log importado para lectura. No se ejecuta ni se envía a ningún servidor.';
-              }),
-        child: const Text('Importar log'),
-      ),
-      TextButton(
-        onPressed: busy ? null : refresh,
-        child: const Text('Actualizar'),
-      ),
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cerrar'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: busy
+              ? null
+              : () => perform(() async {
+                  await Clipboard.setData(ClipboardData(text: text));
+                  return l10n.diagnosticsTextCopied;
+                }),
+          child: Text(l10n.diagnosticsCopyText),
+        ),
+        TextButton(
+          onPressed: busy
+              ? null
+              : () => perform(() async {
+                  final saved = await FilePicker.saveFile(
+                    fileName: 'RP-Music-diagnostico.txt',
+                    bytes: Uint8List.fromList(utf8.encode(text)),
+                    mimeType: 'text/plain',
+                  );
+                  return saved == null
+                      ? l10n.diagnosticsExportCancelled
+                      : l10n.diagnosticsLogExported;
+                }),
+          child: Text(l10n.diagnosticsExportLog),
+        ),
+        TextButton(
+          onPressed: busy
+              ? null
+              : () => perform(() async {
+                  final selected = await FilePicker.pickFile(
+                    type: FileType.custom,
+                    allowedExtensions: ['txt', 'log'],
+                  );
+                  if (selected?.path == null) {
+                    return l10n.diagnosticsImportCancelled;
+                  }
+                  final file = File(selected!.path!);
+                  if (await file.length() > 256 * 1024) {
+                    return l10n.diagnosticsLogTooLarge;
+                  }
+                  final value = utf8.decode(
+                    await file.readAsBytes(),
+                    allowMalformed: true,
+                  );
+                  if (mounted) setState(() => text = value);
+                  return l10n.diagnosticsLogImported;
+                }),
+          child: Text(l10n.diagnosticsImportLog),
+        ),
+        TextButton(
+          onPressed: busy ? null : refresh,
+          child: Text(l10n.refresh),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.close),
+        ),
+      ],
+    );
+  }
 }

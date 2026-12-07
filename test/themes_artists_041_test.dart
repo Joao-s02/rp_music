@@ -199,6 +199,10 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      const route = MethodChannel('rp_music/audio_output/route');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(route, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(route, null));
       late Directory directory;
       late LibraryController library;
       late MusicHandler audio;
@@ -267,11 +271,7 @@ void main() {
         find.descendant(of: player, matching: find.text('Fixture Song')),
         findsOneWidget,
       );
-      expect(
-        find.byWidgetPredicate((w) => w is ThemeBrand && w.size == 32),
-        findsOneWidget,
-      );
-      for (final slot in ['lyrics', 'queue', 'volume', 'details']) {
+      for (final slot in ['lyrics', 'queue', 'more']) {
         expect(
           find.descendant(
             of: player,
@@ -283,7 +283,7 @@ void main() {
         );
       }
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Letras'));
+      await tester.tap(find.byTooltip('Letras'));
       await tester.pumpAndSettle();
       final key = await background.obtainKey(ImageConfiguration.empty);
       PaintingBinding.instance.imageCache.evict(key, includeLive: false);
@@ -399,7 +399,7 @@ void main() {
       find.widgetWithText(TextButton, 'Instalado'),
     );
     expect(button.onPressed, isNull);
-    expect(find.byType(Card), findsNWidgets(2));
+    expect(find.byType(Card), findsNWidgets(3));
     await tester.pumpWidget(const SizedBox.shrink());
     themes.dispose();
     await tester.runAsync(() => dir.delete(recursive: true));
@@ -412,6 +412,10 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      const route = MethodChannel('rp_music/audio_output/route');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(route, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(route, null));
       final library = LibraryController(MemoryStore(), CoverFiles())
         ..loading = false
         ..playlists = {for (var i = 0; i < 35; i++) 'Lista $i': []};
@@ -461,6 +465,11 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ajustes'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Reproducción en segundo plano'),
+        160,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Reproducción en segundo plano'));
       await tester.pumpAndSettle();
@@ -516,7 +525,7 @@ void main() {
       ..root = '/synthetic'
       ..tracks = tracks;
     final audio = MusicHandler(player: FakePlayer());
-    await audio.select(tracks, 0);
+    await audio.select(tracks, 0, autoplay: false);
     await tester.pumpWidget(MusicApp(library: library, audio: audio));
     await tester.pumpAndSettle();
     final selected = find.byWidgetPredicate((w) => w is ListTile && w.selected);
@@ -900,7 +909,7 @@ void main() {
     expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Biblioteca').hitTestable().last);
     await tester.pumpAndSettle();
@@ -921,7 +930,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(toggle);
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Biblioteca').hitTestable().last);
     await tester.pumpAndSettle();

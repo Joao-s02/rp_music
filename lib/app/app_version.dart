@@ -1,3 +1,3 @@
-const appVersion = '0.7.2';
-const appBuild = 61;
-const appRelease = '0.7.2';
+const appVersion = '0.8.0';
+const appBuild = 62;
+const appRelease = '0.8.0';

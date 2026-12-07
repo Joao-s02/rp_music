@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
+
 class EmptyLibrary extends StatelessWidget {
   const EmptyLibrary({
     super.key,
@@ -11,6 +13,7 @@ class EmptyLibrary extends StatelessWidget {
   final bool busy;
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
@@ -32,9 +35,9 @@ class EmptyLibrary extends StatelessWidget {
                         color: colors.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(24),
                       ),
-                      child: const Text(
-                        '● Sin música indexada · 0 pistas',
-                        style: TextStyle(fontSize: 12),
+                      child: Text(
+                        l10n.noIndexedMusicBadge,
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
                   ),
@@ -76,13 +79,13 @@ class EmptyLibrary extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               Text(
-                'Tu biblioteca está en silencio',
+                l10n.emptyLibraryTitle,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 12),
               Text(
-                'RP Music reproduce los archivos de audio locales almacenados en tu dispositivo sin necesidad de conexión ni cuentas.',
+                l10n.emptyLibrarySubtitle,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: colors.onSurfaceVariant,
@@ -108,7 +111,7 @@ class EmptyLibrary extends StatelessWidget {
                         onPressed: onChoose,
                         icon: const Icon(Icons.folder_open),
                         label: Text(
-                          busy ? 'Abriendo carpeta…' : 'Elegir carpeta',
+                          busy ? l10n.openingFolder : l10n.chooseFolder,
                         ),
                       ),
                       if (onScanDevice != null) ...[
@@ -116,14 +119,14 @@ class EmptyLibrary extends StatelessWidget {
                         OutlinedButton.icon(
                           onPressed: onScanDevice,
                           icon: const Icon(Icons.library_music_outlined),
-                          label: const Text('Escanear dispositivo'),
+                          label: Text(l10n.scanDevice),
                         ),
                       ],
                       const SizedBox(height: 12),
-                      const Text(
-                        'Incluiremos también sus subcarpetas.',
+                      Text(
+                        l10n.subfoldersIncludedNote,
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12),
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ],
                   ),
@@ -132,11 +135,11 @@ class EmptyLibrary extends StatelessWidget {
               const SizedBox(height: 16),
               const Divider(),
               const SizedBox(height: 12),
-              const Align(
+              Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'RUTAS RÁPIDAS SUGERIDAS',
-                  style: TextStyle(
+                  l10n.suggestedQuickPaths,
+                  style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
                     letterSpacing: 1,
@@ -150,11 +153,11 @@ class EmptyLibrary extends StatelessWidget {
                   runSpacing: 12,
                   children: [
                     for (final item in [
-                      (Icons.folder_outlined, 'Carpeta común', '/Music/'),
+                      (Icons.folder_outlined, l10n.commonFolder, '/Music/'),
                       (
                         Icons.sd_card_outlined,
-                        'Memoria SD',
-                        'Elegir si está disponible',
+                        l10n.sdCard,
+                        l10n.chooseIfAvailable,
                       ),
                     ])
                       SizedBox(

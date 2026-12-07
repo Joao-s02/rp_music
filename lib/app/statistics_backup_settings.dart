@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../playback/listening_stats.dart';
 import 'settings_section.dart';
 
@@ -22,14 +23,15 @@ class _StatisticsBackupSettingsState extends State<StatisticsBackupSettings> {
   bool _busy = false;
 
   Future<void> _run(Future<String?> Function() operation) async {
+    final l10n = context.l10n;
     setState(() => _busy = true);
     String? message;
     try {
       message = await operation();
     } on FormatException {
-      message = 'La copia es incompatible, está dañada o supera los 32 MB.';
+      message = l10n.backupIncompatible;
     } catch (_) {
-      message = 'No se pudo completar la operación. Inténtalo de nuevo.';
+      message = l10n.operationFailedTryAgain;
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -40,9 +42,10 @@ class _StatisticsBackupSettingsState extends State<StatisticsBackupSettings> {
   }
 
   Future<String?> _export() async {
+    final l10n = context.l10n;
     final bytes = utf8.encode(jsonEncode(widget.stats.createBackup()));
     if (bytes.length > _maxBytes) {
-      return 'La copia supera los 32 MB.';
+      return l10n.backupExceeds32Mb;
     }
     final now = DateTime.now();
     final date = now.toIso8601String().split('T').first;
@@ -51,10 +54,11 @@ class _StatisticsBackupSettingsState extends State<StatisticsBackupSettings> {
       mimeType: 'application/json',
       bytes: Uint8List.fromList(bytes),
     );
-    return saved == null ? null : 'Copia de estadísticas guardada.';
+    return saved == null ? null : l10n.backupSaved;
   }
 
   Future<String?> _restore() async {
+    final l10n = context.l10n;
     final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['json'],
@@ -69,48 +73,45 @@ class _StatisticsBackupSettingsState extends State<StatisticsBackupSettings> {
     final replace = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('¿Restaurar estadísticas?'),
-        content: const Text(
-          'La copia sustituirá el historial de escucha de este dispositivo.',
-        ),
+        title: Text(l10n.restoreStatsTitle),
+        content: Text(l10n.restoreStatsConfirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Restaurar'),
+            child: Text(l10n.restoreAction),
           ),
         ],
       ),
     );
     if (replace != true || !mounted) return null;
     await widget.stats.restoreBackup(backup);
-    return 'Estadísticas restauradas.';
+    return l10n.statsRestored;
   }
 
   @override
-  Widget build(BuildContext context) => SettingsSection(
-    title: 'Historial de escucha',
-    children: [
-      ListTile(
-        leading: const SettingsIcon(Icons.save_alt),
-        title: const Text('Guardar copia'),
-        subtitle: const Text(
-          'Elige dónde guardar el archivo JSON. También puedes subirlo a Drive.',
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SettingsSection(
+      title: l10n.listeningHistorySection,
+      children: [
+        ListTile(
+          leading: const SettingsIcon(Icons.save_alt),
+          title: Text(l10n.saveBackup),
+          subtitle: Text(l10n.saveBackupSubtitle),
+          onTap: _busy ? null : () => _run(_export),
         ),
-        onTap: _busy ? null : () => _run(_export),
-      ),
-      ListTile(
-        leading: const SettingsIcon(Icons.restore_outlined),
-        title: const Text('Restaurar copia'),
-        subtitle: const Text(
-          'Selecciona un archivo de estadísticas de RP Music.',
+        ListTile(
+          leading: const SettingsIcon(Icons.restore_outlined),
+          title: Text(l10n.restoreBackup),
+          subtitle: Text(l10n.restoreBackupSubtitle),
+          onTap: _busy ? null : () => _run(_restore),
         ),
-        onTap: _busy ? null : () => _run(_restore),
-      ),
-      if (_busy) const LinearProgressIndicator(),
-    ],
-  );
+        if (_busy) const LinearProgressIndicator(),
+      ],
+    );
+  }
 }

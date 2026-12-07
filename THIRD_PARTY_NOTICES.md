@@ -54,6 +54,7 @@ Inventario de `pubspec.lock` para 0.4.8. Incluye dependencias de desarrollo y de
 | [flutter_cache_manager](https://pub.dev/packages/flutter_cache_manager/versions/3.4.5/license) | 3.4.5 | Transitiva | MIT |
 | [flutter_driver](https://github.com/flutter/flutter/tree/5fc346839b5d0eef006ed8404392afb4dfae428d) | 0.0.0 | Transitiva | SDK Flutter |
 | [flutter_lints](https://pub.dev/packages/flutter_lints/versions/6.0.0/license) | 6.0.0 | Desarrollo | BSD |
+| [flutter_localizations](https://github.com/flutter/flutter/tree/5fc346839b5d0eef006ed8404392afb4dfae428d) | 0.0.0 | Directa | SDK Flutter |
 | [flutter_test](https://github.com/flutter/flutter/tree/5fc346839b5d0eef006ed8404392afb4dfae428d) | 0.0.0 | Desarrollo | SDK Flutter |
 | [flutter_web_plugins](https://github.com/flutter/flutter/tree/5fc346839b5d0eef006ed8404392afb4dfae428d) | 0.0.0 | Transitiva | SDK Flutter |
 | [fuchsia_remote_debug_protocol](https://github.com/flutter/flutter/tree/5fc346839b5d0eef006ed8404392afb4dfae428d) | 0.0.0 | Transitiva | SDK Flutter |
@@ -62,7 +63,7 @@ Inventario de `pubspec.lock` para 0.4.8. Incluye dependencias de desarrollo y de
 | [http_parser](https://pub.dev/packages/http_parser/versions/4.1.2/license) | 4.1.2 | Transitiva | BSD |
 | [image](https://pub.dev/packages/image/versions/4.12.0/license) | 4.12.0 | Transitiva | MIT |
 | [integration_test](https://github.com/flutter/flutter/tree/5fc346839b5d0eef006ed8404392afb4dfae428d) | 0.0.0 | Desarrollo | SDK Flutter |
-| [intl](https://pub.dev/packages/intl/versions/0.20.3/license) | 0.20.3 | Transitiva | BSD |
+| [intl](https://pub.dev/packages/intl/versions/0.20.3/license) | 0.20.3 | Directa | BSD |
 | [jni](https://pub.dev/packages/jni/versions/1.1.0/license) | 1.1.0 | Transitiva | BSD |
 | [jni_flutter](https://pub.dev/packages/jni_flutter/versions/1.0.4+1/license) | 1.0.4+1 | Transitiva | BSD |
 | [jni_util](https://pub.dev/packages/jni_util/versions/1.0.0/license) | 1.0.0 | Transitiva | BSD |

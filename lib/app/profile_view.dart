@@ -4,8 +4,12 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
+import '../playback/listening_stats.dart';
+import '../playback/music_handler.dart';
 import 'library_controller.dart';
 import 'settings_section.dart';
+import 'statistics_view.dart';
 
 class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({super.key, required this.photo, this.radius = 20});
@@ -27,16 +31,65 @@ class ProfileAvatar extends StatelessWidget {
   }
 }
 
-class ProfileView extends StatefulWidget {
-  const ProfileView({super.key, required this.library});
+class ProfileView extends StatelessWidget {
+  const ProfileView({
+    super.key,
+    required this.library,
+    this.audio,
+    this.stats,
+  });
+
+  final LibraryController library;
+  final MusicHandler? audio;
+  final ListeningStats? stats;
+
+  void _openEditor(BuildContext context) => Navigator.of(context).push<void>(
+    MaterialPageRoute(builder: (_) => ProfileEditorView(library: library)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final handler = audio;
+    if (handler == null) {
+      return ProfileEditorView(library: library);
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.profile),
+        actions: [
+          IconButton(
+            tooltip: l10n.editProfile,
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => _openEditor(context),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: library,
+          builder: (_, _) => StatisticsView(
+            stats: stats,
+            library: library,
+            audio: handler,
+            onEditProfile: () => _openEditor(context),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ProfileEditorView extends StatefulWidget {
+  const ProfileEditorView({super.key, required this.library});
 
   final LibraryController library;
 
   @override
-  State<ProfileView> createState() => _ProfileViewState();
+  State<ProfileEditorView> createState() => _ProfileEditorViewState();
 }
 
-class _ProfileViewState extends State<ProfileView> {
+class _ProfileEditorViewState extends State<ProfileEditorView> {
   late final _name = TextEditingController(text: widget.library.profileName);
   late Uint8List? _photo = widget.library.profilePhoto;
   bool _busy = false;
@@ -75,7 +128,7 @@ class _ProfileViewState extends State<ProfileView> {
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Elige una imagen válida de hasta 12 MB.');
+        setState(() => _error = context.l10n.profileInvalidImage);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -123,81 +176,84 @@ class _ProfileViewState extends State<ProfileView> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = 'No se pudo guardar el perfil.';
+          _error = context.l10n.profileSaveFailed;
         });
       }
     }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Perfil')),
-    body: SafeArea(
-      child: SettingsList(
-        children: [
-          SettingsSection(
-            title: 'Tu perfil',
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(child: ProfileAvatar(photo: _photo, radius: 42)),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 8,
-                      children: [
-                        TextButton.icon(
-                          onPressed: _busy ? null : _pickPhoto,
-                          icon: const Icon(Icons.add_a_photo_outlined),
-                          label: Text(
-                            _photo == null ? 'Añadir foto' : 'Cambiar foto',
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.editProfile)),
+      body: SafeArea(
+        child: SettingsList(
+          children: [
+            SettingsSection(
+              title: l10n.yourProfile,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(child: ProfileAvatar(photo: _photo, radius: 42)),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        children: [
+                          TextButton.icon(
+                            onPressed: _busy ? null : _pickPhoto,
+                            icon: const Icon(Icons.add_a_photo_outlined),
+                            label: Text(
+                              _photo == null ? l10n.addPhoto : l10n.changePhoto,
+                            ),
                           ),
-                        ),
-                        if (_photo != null)
-                          TextButton(
-                            onPressed: _busy
-                                ? null
-                                : () => setState(() => _photo = null),
-                            child: const Text('Quitar foto'),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _name,
-                      enabled: !_busy,
-                      maxLength: 32,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Nombre de usuario',
+                          if (_photo != null)
+                            TextButton(
+                              onPressed: _busy
+                                  ? null
+                                  : () => setState(() => _photo = null),
+                              child: Text(l10n.removePhoto),
+                            ),
+                        ],
                       ),
-                    ),
-                    const Text('Tu perfil se guarda en este dispositivo.'),
-                    if (_error case final error?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          error,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _name,
+                        enabled: !_busy,
+                        maxLength: 32,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: InputDecoration(
+                          labelText: l10n.usernameLabel,
                         ),
                       ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: _busy ? null : _save,
-                      child: const Text('Guardar perfil'),
-                    ),
-                  ],
+                      Text(l10n.profileLocalNotice),
+                      if (_error case final error?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            error,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _busy ? null : _save,
+                        child: Text(l10n.saveProfile),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

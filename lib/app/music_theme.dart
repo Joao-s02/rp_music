@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../themes/theme_library.dart';
 
 const musicAccentOptions = {
@@ -12,6 +13,15 @@ const musicAccentOptions = {
   0xff9b8eaa: 'Malva',
   0xffb28a81: 'Rosa arcilla',
   0xffac986f: 'Arena',
+};
+
+Map<int, String> localizedAccentOptions(AppLocalizations l10n) => {
+  0: l10n.accentOriginal,
+  0xff7898ac: l10n.accentSlateBlue,
+  0xff839781: l10n.accentSageGreen,
+  0xff9b8eaa: l10n.accentMauve,
+  0xffb28a81: l10n.accentClayRose,
+  0xffac986f: l10n.accentSand,
 };
 
 Future<List<Color>> artworkPalette(Uint8List bytes) async {

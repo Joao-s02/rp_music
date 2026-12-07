@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../domain/lyrics.dart';
+import '../l10n/l10n.dart';
 import 'lyric_stage.dart';
 
 class LyricPreview extends StatefulWidget {
@@ -31,67 +32,70 @@ class _LyricPreviewState extends State<LyricPreview>
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Letras sincronizadas',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          SizedBox(
-            height: 120,
-            child: AnimatedBuilder(
-              animation: clock,
-              builder: (context, _) {
-                final pos = Duration(
-                  milliseconds: (clock.value * 6000).round(),
-                );
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (final (index, text) in [
-                      'Suena la ciudad',
-                      'Y sigo el compás',
-                    ].indexed)
-                      LyricPhrase(
-                        line: LyricLine(Duration(seconds: index * 3), text),
-                        end: Duration(seconds: (index + 1) * 3),
-                        position: pos,
-                        active: pos.inSeconds ~/ 3 == index,
-                        size: 24,
-                        motion: motion,
-                        animate: widget.animate,
-                      ),
-                  ],
-                );
-              },
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.syncedLyrics,
+              style: Theme.of(context).textTheme.titleLarge,
             ),
-          ),
-          for (final option in [
-            'Original RP',
-            'Karaoke',
-            'Enfoque suave',
-            'Pulso',
-          ])
-            ListTile(
-              title: Text(option),
-              selected: option == motion,
-              trailing: option == motion ? const Icon(Icons.check) : null,
-              onTap: () => setState(() {
-                motion = option;
-                clock.value = 0;
-              }),
+            SizedBox(
+              height: 120,
+              child: AnimatedBuilder(
+                animation: clock,
+                builder: (context, _) {
+                  final pos = Duration(
+                    milliseconds: (clock.value * 6000).round(),
+                  );
+                  return Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (final (index, text) in [
+                        l10n.lyricPreviewLine1,
+                        l10n.lyricPreviewLine2,
+                      ].indexed)
+                        LyricPhrase(
+                          line: LyricLine(Duration(seconds: index * 3), text),
+                          end: Duration(seconds: (index + 1) * 3),
+                          position: pos,
+                          active: pos.inSeconds ~/ 3 == index,
+                          size: 24,
+                          motion: motion,
+                          animate: widget.animate,
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, motion),
-            child: const Text('Aplicar'),
-          ),
-        ],
+            for (final (key, label) in [
+              ('Original RP', l10n.lyricStyleOriginal),
+              ('Karaoke', l10n.lyricStyleKaraoke),
+              ('Enfoque suave', l10n.lyricStyleSoftFocus),
+              ('Pulso', l10n.lyricStylePulse),
+            ])
+              ListTile(
+                title: Text(label),
+                selected: key == motion,
+                trailing: key == motion ? const Icon(Icons.check) : null,
+                onTap: () => setState(() {
+                  motion = key;
+                  clock.value = 0;
+                }),
+              ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, motion),
+              child: Text(l10n.apply),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -2,6 +2,7 @@ import 'dart:ui' show DisplayFeature;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import 'library_controller.dart';
 import 'settings_section.dart';
 
@@ -77,10 +78,10 @@ class _InterfaceScaleSettingState extends State<InterfaceScaleSetting> {
       children: [
         ListTile(
           leading: const SettingsIcon(Icons.aspect_ratio_rounded),
-          title: const Text('Tamaño de la interfaz'),
+          title: Text(context.l10n.interfaceSize),
           subtitle: Text('$percent %'),
           trailing: IconButton(
-            tooltip: 'Restablecer tamaño',
+            tooltip: context.l10n.resetSizeTooltip,
             onPressed: widget.percent == 100
                 ? null
                 : () => widget.onChanged(100),

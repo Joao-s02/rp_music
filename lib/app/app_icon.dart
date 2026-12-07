@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/l10n.dart';
+
 enum AppIcon {
   automatic('Automático'),
   original('Original'),
@@ -9,6 +11,13 @@ enum AppIcon {
 
   const AppIcon(this.label);
   final String label;
+
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+    AppIcon.automatic => l10n.appIconAuto,
+    AppIcon.original => l10n.appIconOriginal,
+    AppIcon.christmas => l10n.appIconChristmas,
+    AppIcon.monochrome => l10n.appIconMonochrome,
+  };
 
   static AppIcon fromName(Object? name) =>
       values.where((icon) => icon.name == name).firstOrNull ?? automatic;
@@ -63,6 +72,7 @@ class AppIconSetting extends StatelessWidget {
   );
 
   Future<void> _choose(BuildContext context) async {
+    final l10n = context.l10n;
     final date = DateTime.now();
     final picked = await showModalBottomSheet<AppIcon>(
       context: context,
@@ -75,16 +85,20 @@ class AppIconSetting extends StatelessWidget {
           children: [
             ListTile(
               title: Text(
-                'Icono de la app',
+                l10n.appIcon,
                 style: Theme.of(sheet).textTheme.titleMedium,
               ),
             ),
             for (final option in AppIcon.values)
               ListTile(
                 leading: _preview(option.resolve(date)),
-                title: Text(option.label),
+                title: Text(option.localizedLabel(l10n)),
                 subtitle: option == AppIcon.automatic
-                    ? Text('Icono actual: ${option.resolve(date).label}')
+                    ? Text(
+                        l10n.currentIcon(
+                          option.resolve(date).localizedLabel(l10n),
+                        ),
+                      )
                     : null,
                 selected: option == preference,
                 trailing: option == preference
@@ -102,18 +116,21 @@ class AppIconSetting extends StatelessWidget {
       } on Exception {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se pudo cambiar el icono.')),
+          SnackBar(content: Text(l10n.appIconChangeFailed)),
         );
       }
     }
   }
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    leading: _preview(preference.resolve(DateTime.now())),
-    title: const Text('Icono de la app'),
-    subtitle: Text(preference.label),
-    trailing: const Icon(Icons.chevron_right),
-    onTap: () => _choose(context),
-  );
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListTile(
+      leading: _preview(preference.resolve(DateTime.now())),
+      title: Text(l10n.appIcon),
+      subtitle: Text(preference.localizedLabel(l10n)),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _choose(context),
+    );
+  }
 }

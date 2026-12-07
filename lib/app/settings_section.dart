@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../themes/theme_library.dart';
 
 Iterable<String> settingsLabels(Iterable<Widget> widgets) sync* {
@@ -34,16 +35,19 @@ class _SearchableSettingsState extends State<SearchableSettings> {
     super.dispose();
   }
 
-  String normalize(String value) => value
-      .toLowerCase()
-      .replaceAll('á', 'a')
-      .replaceAll('é', 'e')
-      .replaceAll('í', 'i')
-      .replaceAll('ó', 'o')
-      .replaceAll('ú', 'u')
-      .replaceAll('ü', 'u');
+  String normalize(String value) {
+    var result = value.toLowerCase();
+    const accents = 'áàâäãçéèêëíìîïóòôöõúùûüñ';
+    const plain = 'aaaaaceeeeiiiiooooouuuun';
+    for (var i = 0; i < accents.length; i++) {
+      result = result.replaceAll(accents[i], plain[i]);
+    }
+    return result;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final words = normalize(query.text.trim()).split(RegExp(r'\s+'));
     final results = widget
         .builder((text) => words.every(normalize(text).contains))
@@ -65,7 +69,7 @@ class _SearchableSettingsState extends State<SearchableSettings> {
                         prefixIcon: Icon(Icons.search_rounded),
                       ),
                       child: Text(
-                        'Buscar en ajustes',
+                        l10n.searchInSettings,
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -79,20 +83,19 @@ class _SearchableSettingsState extends State<SearchableSettings> {
                   onChanged: (_) => setState(() {}),
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'Buscar en ajustes',
+                    hintText: l10n.searchInSettings,
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: query.text.isEmpty
                         ? null
                         : IconButton(
-                            tooltip: 'Limpiar búsqueda',
+                            tooltip: l10n.clearSearch,
                             icon: const Icon(Icons.close),
                             onPressed: () => setState(query.clear),
                           ),
                   ),
                 ),
         ),
-        if (results.isEmpty)
-          const Center(child: Text('No se encontraron ajustes')),
+        if (results.isEmpty) Center(child: Text(l10n.noSettingsFound)),
         ...results,
       ],
     );
@@ -109,7 +112,12 @@ class SettingsList extends StatelessWidget {
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 640),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: children,
       ),
     ),
@@ -213,6 +221,10 @@ class SettingsIcon extends StatelessWidget {
         Icons.info_outline => (
           Icons.info_outline_rounded,
           colors.onSurfaceVariant,
+        ),
+        Icons.language_rounded => (
+          Icons.language_rounded,
+          const Color(0xff5c9ce6),
         ),
         _ => (icon, colors.primary),
       };

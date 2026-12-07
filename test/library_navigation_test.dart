@@ -94,7 +94,7 @@ void main() {
       await tester.pump();
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        3,
+        2,
       );
       expect(find.text('Buscar en ajustes'), findsNothing);
       await drag.up();

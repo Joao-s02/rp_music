@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../platform/media_tools.dart';
 
 Future<void> showMediaTools(
@@ -25,23 +26,24 @@ Future<void> showMediaTools(
                 child: Center(child: CircularProgressIndicator()),
               );
             }
+            final l10n = context.l10n;
             final tools = snapshot.data ?? [];
             return Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Crear un edit',
+                  l10n.mediaToolsCreateEdit,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 12),
                 if (snapshot.hasError)
-                  const Text('No se pudieron consultar los complementos.'),
+                  Text(l10n.mediaToolsQueryFailed),
                 if (tools.isEmpty) ...[
                   Text(
                     Platform.isWindows
-                        ? 'El editor para Windows está pendiente. RP Music conserva la reproducción habitual.'
-                        : 'Instala el complemento RP Edits para crear vídeos. Se instala por separado y no modifica tu música.',
+                        ? l10n.mediaToolsWindowsPending
+                        : l10n.mediaToolsInstallHint,
                   ),
                   const SizedBox(height: 12),
                   const SelectableText('https://github.com/Joao-s02/rp_edits'),
@@ -51,7 +53,7 @@ Future<void> showMediaTools(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.movie_creation_outlined),
                     title: Text(tool.name),
-                    subtitle: const Text('Editar una copia de esta canción'),
+                    subtitle: Text(l10n.mediaToolsEditCopy),
                     onTap: () async {
                       try {
                         request.toJson();
@@ -65,7 +67,7 @@ Future<void> showMediaTools(
                               content: Text(
                                 error is FormatException
                                     ? error.message.toString()
-                                    : 'No se pudo abrir el editor. Revisa su instalación y vuelve a intentarlo.',
+                                    : l10n.mediaToolsOpenFailed,
                               ),
                             ),
                           );

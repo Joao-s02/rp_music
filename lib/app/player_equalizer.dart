@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../playback/equalizer_settings.dart';
 import '../playback/music_handler.dart';
 import 'option_menu.dart';
@@ -58,7 +59,7 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
       if (mounted) {
         final message = error is FormatException
             ? error.message
-            : 'No se pudo completar la operación del ecualizador.';
+            : context.l10n.eqOperationFailed;
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(message)));
       }
@@ -76,6 +77,7 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
   );
 
   Widget _buildControls(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final frequencies = audio.equalizerFrequencies;
@@ -97,7 +99,7 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           secondary: Icon(Icons.equalizer_rounded, color: colors.secondary),
-          title: Text('Ecualizador', style: theme.textTheme.titleLarge),
+          title: Text(l10n.equalizer, style: theme.textTheme.titleLarge),
           value: audio.equalizerEnabled,
           onChanged: audio.supportsEqualizer && !_applying
               ? (enabled) => unawaited(_apply(enabled: enabled))
@@ -105,11 +107,14 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
         ),
         const SizedBox(height: 12),
         SegmentedButton<_EqualizerMode>(
-          segments: const [
-            ButtonSegment(value: _EqualizerMode.basic, label: Text('Básico')),
+          segments: [
+            ButtonSegment(
+              value: _EqualizerMode.basic,
+              label: Text(l10n.eqBasic),
+            ),
             ButtonSegment(
               value: _EqualizerMode.advanced,
-              label: Text('Avanzado'),
+              label: Text(l10n.eqAdvanced),
             ),
           ],
           selected: {_mode},
@@ -120,10 +125,12 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
         ),
         const SizedBox(height: 20),
         if (!audio.supportsEqualizer)
-          const Text('El ecualizador no está disponible en este dispositivo.')
+          Text(l10n.eqUnavailable)
         else if (!ready)
           Text(
-            frequencies.isEmpty ? 'Abre una canción para cargar las bandas.' : 'El dispositivo no permite ajustar la ganancia de las bandas.',
+            frequencies.isEmpty
+                ? l10n.eqOpenSongForBands
+                : l10n.eqDeviceNoGain,
           )
         else ...[
           DecoratedBox(
@@ -223,16 +230,16 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
           ),
           const SizedBox(height: 16),
           if (_mode == _EqualizerMode.basic) ...[
-            Text('Preajustes', style: theme.textTheme.titleMedium),
+            Text(l10n.eqPresets, style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               children: [
                 for (final (name, gainFor) in <(String, double Function(int))>[
-                  ('Plano', (_) => 0),
-                  ('Graves', (hz) => hz < 200 ? 4 : 0),
-                  ('Voces', (hz) => hz >= 400 && hz <= 3000 ? 3 : 0),
-                  ('Agudos', (hz) => hz >= 4000 ? 3 : 0),
+                  (l10n.eqPresetFlat, (_) => 0),
+                  (l10n.eqPresetBass, (hz) => hz < 200 ? 4 : 0),
+                  (l10n.eqPresetVocals, (hz) => hz >= 400 && hz <= 3000 ? 3 : 0),
+                  (l10n.eqPresetTreble, (hz) => hz >= 4000 ? 3 : 0),
                 ])
                   Builder(
                     builder: (_) {
@@ -255,14 +262,14 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
               ],
             ),
             _toneControl(
-              'Nivel de graves',
+              l10n.eqBassLevel,
               frequencies,
               gains,
               (hz) => hz <= 125,
               editable,
             ),
             _toneControl(
-              'Nivel de agudos',
+              l10n.eqTrebleLevel,
               frequencies,
               gains,
               (hz) => hz >= 4000,
@@ -333,14 +340,9 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
   }
 
   List<Widget> _effectControls(bool editable) {
+    final l10n = context.l10n;
     if (!audio.supportsParametricEqualizer) {
-      return const [
-        Divider(),
-        Text(
-          'La curva se adapta a las bandas del ecualizador de Android. '
-          'Los filtros paramétricos y los efectos adicionales no están disponibles.',
-        ),
-      ];
+      return [const Divider(), Text(l10n.eqAndroidBandsNote)];
     }
     final effects = audio.equalizerEffects;
     final dynamics = audio.supportsEqualizerDynamics;
@@ -348,7 +350,7 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
       const Divider(),
       if (dynamics) ...[
         _EffectSlider(
-          label: 'Preamplificación',
+          label: l10n.eqPreamp,
           value: effects.preamp,
           min: -18,
           max: 6,
@@ -362,13 +364,15 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
               : null,
         ),
         _EffectSlider(
-          label: 'Balance estéreo',
+          label: l10n.eqStereoBalance,
           value: effects.balance,
           min: -1,
           max: 1,
           format: (value) => value == 0
-              ? 'Centro'
-              : '${(value.abs() * 100).round()}% ${value < 0 ? 'izq.' : 'der.'}',
+              ? l10n.eqBalanceCenter
+              : value < 0
+              ? l10n.eqBalanceLeft((value.abs() * 100).round())
+              : l10n.eqBalanceRight((value.abs() * 100).round()),
           onEnd: editable
               ? (value) => unawaited(
                   _apply(
@@ -380,7 +384,7 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Limitador de picos'),
+          title: Text(l10n.eqPeakLimiter),
           value: effects.limiter,
           onChanged: editable
               ? (value) => unawaited(
@@ -392,12 +396,10 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
               : null,
         ),
       ] else
-        const Text(
-          'Esta compilación no dispone de preamplificación, balance ni limitador.',
-        ),
+        Text(l10n.eqNoDynamics),
       const Divider(),
       Text(
-        'Filtros paramétricos',
+        l10n.eqParametricFilters,
         style: Theme.of(context).textTheme.titleMedium,
       ),
       for (final (i, band) in effects.filters.indexed)
@@ -409,7 +411,7 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
           ),
           onTap: editable ? () => _editFilter(i) : null,
           trailing: IconButton(
-            tooltip: 'Quitar filtro',
+            tooltip: l10n.eqRemoveFilter,
             icon: const Icon(Icons.close),
             onPressed: editable
                 ? () {
@@ -431,7 +433,7 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
               ? () => _editFilter(null)
               : null,
           icon: const Icon(Icons.add),
-          label: const Text('Añadir filtro'),
+          label: Text(l10n.eqAddFilter),
         ),
       ),
     ];
@@ -455,105 +457,109 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
     await _apply(enabled: true, effects: effects.copyWith(filters: filters));
   }
 
-  List<Widget> _profileControls() => [
-    const SizedBox(height: 12),
-    const Divider(),
-    if (audio.equalizerProfiles.isNotEmpty)
-      Align(
-        alignment: Alignment.centerLeft,
-        child: PopupMenuButton<EqualizerProfile>(
-          enabled: !_applying,
-          tooltip: 'Perfiles guardados',
-          shape: optionMenuShape,
-          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          onSelected: (profile) =>
-              _perform(() => audio.applyEqualizerProfile(profile)),
-          itemBuilder: (menuContext) => [
-            for (final profile in audio.equalizerProfiles)
-              PopupMenuItem(
-                value: profile,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OptionMenuRow(profile.name, Icons.tune_rounded),
-                    ),
-                    PopupMenuButton<_ProfileAction>(
-                      tooltip: 'Opciones de ${profile.name}',
-                      shape: optionMenuShape,
-                      onSelected: (action) {
-                        Navigator.of(menuContext).pop();
-                        _perform(
-                          () => switch (action) {
-                            _ProfileAction.export => _exportProfile(profile),
-                            _ProfileAction.remove =>
-                              audio.removeEqualizerProfile(profile),
-                          },
-                        );
-                      },
-                      itemBuilder: (_) => [
-                        optionMenuItem(
-                          _ProfileAction.export,
-                          'Exportar',
-                          Icons.ios_share_rounded,
-                        ),
-                        optionMenuItem(
-                          _ProfileAction.remove,
-                          'Eliminar',
-                          Icons.delete_outline,
-                        ),
-                      ],
-                    ),
-                  ],
+  List<Widget> _profileControls() {
+    final l10n = context.l10n;
+    return [
+      const SizedBox(height: 12),
+      const Divider(),
+      if (audio.equalizerProfiles.isNotEmpty)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: PopupMenuButton<EqualizerProfile>(
+            enabled: !_applying,
+            tooltip: l10n.eqSavedProfiles,
+            shape: optionMenuShape,
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            onSelected: (profile) =>
+                _perform(() => audio.applyEqualizerProfile(profile)),
+            itemBuilder: (menuContext) => [
+              for (final profile in audio.equalizerProfiles)
+                PopupMenuItem(
+                  value: profile,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OptionMenuRow(profile.name, Icons.tune_rounded),
+                      ),
+                      PopupMenuButton<_ProfileAction>(
+                        tooltip: l10n.eqProfileOptions(profile.name),
+                        shape: optionMenuShape,
+                        onSelected: (action) {
+                          Navigator.of(menuContext).pop();
+                          _perform(
+                            () => switch (action) {
+                              _ProfileAction.export => _exportProfile(profile),
+                              _ProfileAction.remove =>
+                                audio.removeEqualizerProfile(profile),
+                            },
+                          );
+                        },
+                        itemBuilder: (_) => [
+                          optionMenuItem(
+                            _ProfileAction.export,
+                            l10n.eqExport,
+                            Icons.ios_share_rounded,
+                          ),
+                          optionMenuItem(
+                            _ProfileAction.remove,
+                            l10n.delete,
+                            Icons.delete_outline,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
+            ],
+            child: SizedBox(
+              width: 210,
+              child: OptionMenuRow(
+                l10n.eqSavedProfiles,
+                Icons.expand_more_rounded,
               ),
-          ],
-          child: const SizedBox(
-            width: 210,
-            child: OptionMenuRow(
-              'Perfiles guardados',
-              Icons.expand_more_rounded,
             ),
           ),
         ),
+      Wrap(
+        spacing: 8,
+        children: [
+          OutlinedButton.icon(
+            onPressed: _applying ? null : _saveProfile,
+            icon: const Icon(Icons.save_outlined),
+            label: Text(l10n.eqSaveProfile),
+          ),
+          OutlinedButton.icon(
+            onPressed: _applying ? null : () => _perform(_importProfile),
+            icon: const Icon(Icons.file_open_outlined),
+            label: Text(l10n.eqImportProfile),
+          ),
+        ],
       ),
-    Wrap(
-      spacing: 8,
-      children: [
-        OutlinedButton.icon(
-          onPressed: _applying ? null : _saveProfile,
-          icon: const Icon(Icons.save_outlined),
-          label: const Text('Guardar perfil'),
-        ),
-        OutlinedButton.icon(
-          onPressed: _applying ? null : () => _perform(_importProfile),
-          icon: const Icon(Icons.file_open_outlined),
-          label: const Text('Importar perfil'),
-        ),
-      ],
-    ),
-  ];
+    ];
+  }
 
   Future<void> _saveProfile() async {
+    final l10n = context.l10n;
     var name = '';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Guardar perfil'),
+        title: Text(l10n.eqSaveProfile),
         content: TextField(
           autofocus: true,
           maxLength: 48,
-          decoration: const InputDecoration(labelText: 'Nombre del perfil'),
+          decoration: InputDecoration(labelText: l10n.eqProfileName),
           onChanged: (value) => name = value.trim(),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Guardar'),
+            child: Text(l10n.save),
           ),
         ],
       ),
@@ -565,6 +571,7 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
   }
 
   Future<void> _importProfile() async {
+    final l10n = context.l10n;
     final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['json'],
@@ -572,11 +579,11 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
     if (file == null) return;
     final length = await file.length();
     if (length == null || length > 16 * 1024) {
-      throw const FormatException('El archivo del perfil es demasiado grande.');
+      throw FormatException(l10n.eqProfileTooLarge);
     }
     final bytes = await file.readAsBytes();
     if (bytes.length > 16 * 1024) {
-      throw const FormatException('El archivo del perfil es demasiado grande.');
+      throw FormatException(l10n.eqProfileTooLarge);
     }
     final profile = EqualizerProfile.fromJson(jsonDecode(utf8.decode(bytes)));
     if (mounted) await audio.saveEqualizerProfile(profile);
@@ -745,7 +752,7 @@ class _FilterDialogState extends State<_FilterDialog> {
     validator: (value) {
       final number = double.tryParse(value?.trim().replaceAll(',', '.') ?? '');
       if (number == null || !number.isFinite || number < min || number > max) {
-        return 'Introduce un valor entre $min y $max.';
+        return context.l10n.eqFilterValueRange(min, max);
       }
       return null;
     },
@@ -753,33 +760,36 @@ class _FilterDialogState extends State<_FilterDialog> {
   );
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Filtro paramétrico'),
-    scrollable: true,
-    content: Form(
-      key: form,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          field('Frecuencia (Hz)', hz, 20, 18000, (value) => hz = value),
-          field('Ganancia (dB)', gain, -12, 12, (value) => gain = value),
-          field('Factor Q · ancho de banda', q, .3, 10, (value) => q = value),
-        ],
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.eqParametricFilter),
+      scrollable: true,
+      content: Form(
+        key: form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            field(l10n.eqFrequencyHz, hz, 20, 18000, (value) => hz = value),
+            field(l10n.eqGainDb, gain, -12, 12, (value) => gain = value),
+            field(l10n.eqQFactor, q, .3, 10, (value) => q = value),
+          ],
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancelar'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (!form.currentState!.validate()) return;
-          form.currentState!.save();
-          Navigator.pop(context, ParametricBand(hz: hz, gain: gain, q: q));
-        },
-        child: const Text('Aplicar'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!form.currentState!.validate()) return;
+            form.currentState!.save();
+            Navigator.pop(context, ParametricBand(hz: hz, gain: gain, q: q));
+          },
+          child: Text(l10n.apply),
+        ),
+      ],
+    );
+  }
 }

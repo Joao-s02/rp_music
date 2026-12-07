@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../platform/android_notifications.dart';
 import 'library_controller.dart';
 import 'app_icon.dart';
@@ -51,30 +52,31 @@ class _WelcomeViewState extends State<WelcomeView> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final library = widget.library;
     final notifications = widget.notifications;
     final steps = [
       (
-        title: 'Tu música, a tu manera',
-        description: 'Escucha tus archivos en RP Music sin cuenta ni conexión.',
+        title: l10n.welcomeTitle1,
+        description: l10n.welcomeDesc1,
         icon: Icons.headphones_rounded,
       ),
       (
-        title: 'Elige dónde buscar música',
-        description: 'Elige una carpeta de música o busca el audio compatible del dispositivo.',
+        title: l10n.welcomeTitle2,
+        description: l10n.welcomeDesc2,
         icon: Icons.folder_open_rounded,
       ),
       if (notifications != null)
         (
-          title: 'Controles a mano',
-          description: 'Activa las notificaciones de reproducción para acceder a los controles desde Android. Puedes decidirlo después en Ajustes.',
+          title: l10n.welcomeTitle3,
+          description: l10n.welcomeDesc3,
           icon: Icons.notifications_outlined,
         ),
       (
-        title: 'Dale al play',
-        description: 'Toca una canción en Biblioteca y abre el reproductor desde la barra inferior. Desde ahí puedes ver la cola, seguir la letra o ajustar el sonido.',
+        title: l10n.welcomeTitle4,
+        description: l10n.welcomeDesc4,
         icon: Icons.play_circle_outline_rounded,
       ),
     ];
@@ -158,8 +160,8 @@ class _WelcomeViewState extends State<WelcomeView> {
                                 icon: const Icon(Icons.folder_open_outlined),
                                 label: Text(
                                   library.root == null
-                                      ? 'Elegir carpeta'
-                                      : 'Cambiar carpeta',
+                                      ? l10n.chooseFolder
+                                      : l10n.changeFolder,
                                 ),
                               ),
                               OutlinedButton.icon(
@@ -167,13 +169,13 @@ class _WelcomeViewState extends State<WelcomeView> {
                                     ? null
                                     : library.useDeviceLibrary,
                                 icon: const Icon(Icons.library_music_outlined),
-                                label: const Text('Escanear dispositivo'),
+                                label: Text(l10n.scanDevice),
                               ),
                               if (library.choosing || library.scanning)
                                 const LinearProgressIndicator()
                               else if (library.hasLibrary)
                                 Text(
-                                  'Biblioteca lista · ${library.tracks.length} canciones',
+                                  l10n.libraryReadyCount(library.tracks.length),
                                 ),
                               if (library.message case final message?)
                                 Text(message),
@@ -194,8 +196,8 @@ class _WelcomeViewState extends State<WelcomeView> {
                                   ),
                                   label: Text(
                                     notifications.enabled == true
-                                        ? 'Notificaciones activadas'
-                                        : 'Permitir notificaciones',
+                                        ? l10n.notificationsEnabled
+                                        : l10n.allowNotifications,
                                   ),
                                 ),
                               ),
@@ -211,7 +213,7 @@ class _WelcomeViewState extends State<WelcomeView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Semantics(
-                          label: 'Paso ${_step + 1} de ${steps.length}',
+                          label: l10n.stepOfTotal(_step + 1, steps.length),
                           child: ExcludeSemantics(
                             child: Row(
                               children: [
@@ -246,16 +248,16 @@ class _WelcomeViewState extends State<WelcomeView> {
                               : () => _goTo(_step + 1),
                           child: Text(
                             last
-                                ? 'Abrir biblioteca'
+                                ? l10n.openLibrary
                                 : _step == 1 && !library.hasLibrary
-                                ? 'Elegir más tarde'
-                                : 'Continuar',
+                                ? l10n.chooseLater
+                                : l10n.continueAction,
                           ),
                         ),
                         if (_step > 0)
                           TextButton(
                             onPressed: busy ? null : () => _goTo(_step - 1),
-                            child: const Text('Atrás'),
+                            child: Text(l10n.back),
                           ),
                       ],
                     ),

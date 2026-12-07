@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../domain/track.dart';
+import '../l10n/l10n.dart';
 import '../playback/music_handler.dart';
 import 'library_controller.dart';
 import 'music_app.dart' show Artwork;
@@ -69,6 +70,7 @@ class _AlbumDetailViewState extends State<AlbumDetailView> {
       : '${ms ~/ 60000}:${(ms ~/ 1000 % 60).toString().padLeft(2, '0')}';
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final tracks = widget.library.ordered(widget.tracks);
     if (tracks.any((t) => t.trackNumber > 0)) {
       tracks.sort((a, b) {
@@ -83,7 +85,7 @@ class _AlbumDetailViewState extends State<AlbumDetailView> {
       return Center(
         child: TextButton(
           onPressed: widget.onBack,
-          child: const Text('Volver a álbumes'),
+          child: Text(l10n.backToAlbums),
         ),
       );
     }
@@ -119,7 +121,7 @@ class _AlbumDetailViewState extends State<AlbumDetailView> {
                 children: [
                   IconButton(
                     onPressed: widget.onBack,
-                    tooltip: 'Volver a álbumes',
+                    tooltip: l10n.backToAlbums,
                     icon: const ThemeIcon('back', Icons.arrow_back),
                   ),
                   Expanded(
@@ -131,7 +133,7 @@ class _AlbumDetailViewState extends State<AlbumDetailView> {
                     ),
                   ),
                   CollectionOptions<_AlbumAction>(
-                    tooltip: 'Opciones del álbum',
+                    tooltip: l10n.albumOptionsTooltip,
                     icon: const ThemeIcon('more', Icons.more_vert),
                     shape: optionMenuShape,
                     color: theme.colorScheme.surfaceContainerHigh,
@@ -148,18 +150,18 @@ class _AlbumDetailViewState extends State<AlbumDetailView> {
                     itemBuilder: (_) => [
                       optionMenuItem(
                         _AlbumAction.save,
-                        'Añadir álbum a una lista',
+                        l10n.addAlbumToPlaylist,
                         Icons.playlist_add,
                       ),
                       if (widget.onEnqueue != null) ...[
                         optionMenuItem(
                           _AlbumAction.next,
-                          'Reproducir a continuación',
+                          l10n.playNext,
                           Icons.playlist_play,
                         ),
                         optionMenuItem(
                           _AlbumAction.end,
-                          'Añadir al final de la cola',
+                          l10n.addToEndOfQueue,
                           Icons.queue_music,
                         ),
                       ],
@@ -175,12 +177,12 @@ class _AlbumDetailViewState extends State<AlbumDetailView> {
                   SliverToBoxAdapter(
                     child: CollectionHeader(
                       title: title,
-                      label: 'ÁLBUM LOCAL',
+                      label: l10n.localAlbumLabel,
                       subtitle: artists.length == 1
                           ? artists.first
-                          : 'Varios artistas',
+                          : l10n.variousArtists,
                       description:
-                          '${tracks.length} canciones${total > 0 ? ' · ${time(total)}${tracks.any((t) => t.durationMs == 0) ? ' conocidos' : ''}' : ''}${formats.length > 1 ? ' · ${formats.join(' / ')}' : ''}',
+                          '${total > 0 && tracks.any((t) => t.durationMs == 0) ? l10n.albumDescriptionKnown(tracks.length, time(total)) : '${l10n.albumTrackCount(tracks.length)}${total > 0 ? ' · ${time(total)}' : ''}'}${formats.length > 1 ? ' · ${formats.join(' / ')}' : ''}',
                       background: Artwork(
                         id: tracks.first.id,
                         library: widget.library,
@@ -235,7 +237,7 @@ class _AlbumDetailViewState extends State<AlbumDetailView> {
                             widget.audio.select(tracks, 0);
                           },
                           icon: const ThemeIcon('play', Icons.play_arrow),
-                          label: const Text('Reproducir'),
+                          label: Text(l10n.play),
                         ),
                         FilledButton.tonalIcon(
                           style: FilledButton.styleFrom(
@@ -249,7 +251,7 @@ class _AlbumDetailViewState extends State<AlbumDetailView> {
                             );
                           },
                           icon: const Icon(Icons.shuffle),
-                          label: const Text('Aleatorio'),
+                          label: Text(l10n.shuffle),
                         ),
                       ],
                     ),
@@ -301,8 +303,8 @@ class _AlbumDetailViewState extends State<AlbumDetailView> {
                                         Expanded(
                                           child: Text(
                                             value
-                                                ? 'Cola en curso'
-                                                : 'Pistas del álbum',
+                                                ? l10n.currentQueueTab
+                                                : l10n.albumTracksTab,
                                             maxLines: 2,
                                             style: theme.textTheme.labelLarge
                                                 ?.copyWith(
@@ -328,8 +330,8 @@ class _AlbumDetailViewState extends State<AlbumDetailView> {
                         padding: const EdgeInsets.all(24),
                         child: Text(
                           widget.query.isNotEmpty
-                              ? 'No hay canciones que coincidan en este álbum.'
-                              : 'La cola está vacía. Reproduce el álbum para comenzar.',
+                              ? l10n.albumNoMatchingTracks
+                              : l10n.albumQueueEmpty,
                         ),
                       ),
                     ),
@@ -460,7 +462,7 @@ class _AlbumDetailViewState extends State<AlbumDetailView> {
                                   if (track.sourceId == null &&
                                       (selected || favorite))
                                     IconButton(
-                                      tooltip: 'Favorito',
+                                      tooltip: l10n.favorite,
                                       visualDensity: VisualDensity.compact,
                                       onPressed: () {
                                         toggleFavoriteWithUndo(
