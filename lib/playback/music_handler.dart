@@ -18,6 +18,8 @@ import '../data/replay_gain.dart';
 import 'native_audio_player.dart';
 import 'equalizer_settings.dart';
 
+enum AudioInterruptionMode { pause, duck, ignore }
+
 class MusicHandler extends BaseAudioHandler with SeekHandler {
   AudioPlayer _player;
   final AudioPlayer Function() _createCrossfadePlayer;
@@ -358,6 +360,12 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     }
     final settings = await _playbackSettings?.load();
     gapless = settings?['gapless'] != false;
+    skipSilence = settings?['skipSilence'] == true;
+    pauseOnDisconnect = settings?['pauseOnDisconnect'] != false;
+    interruptionMode = AudioInterruptionMode.values.firstWhere(
+      (mode) => mode.name == settings?['interruptionMode'],
+      orElse: () => AudioInterruptionMode.pause,
+    );
     equalizerEnabled = settings?['equalizerEnabled'] == true;
     final savedGains = settings?['equalizerGains'];
     if (savedGains is List &&
@@ -471,7 +479,81 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       }
     }
     manualCrossfade = settings?['manualCrossfade'] == true;
-    if (!_shuttingDown) _setCrossfade(settings?['crossfadeEnabled'] == true);
+    if (!_shuttingDown) {
+      _setCrossfade(settings?['crossfadeEnabled'] == true);
+      await _applySkipSilence(player);
+    }
+  }
+
+  bool skipSilence = false;
+  bool pauseOnDisconnect = true;
+  AudioInterruptionMode interruptionMode = AudioInterruptionMode.pause;
+  double _duckFactor = 1.0;
+  bool _resumeAfterInterruption = false;
+  StreamSubscription<void>? _noisySub;
+  StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
+
+  Future<void> _applySkipSilence(AudioPlayer target) async {
+    try {
+      await target.setSkipSilenceEnabled(skipSilence);
+    } catch (_) {}
+  }
+
+  Future<void> setSkipSilence(bool enabled) async {
+    skipSilence = enabled;
+    await _applySkipSilence(player);
+    if (_incoming case final incoming?) {
+      await _applySkipSilence(incoming);
+    }
+    await _savePlaybackSettings();
+  }
+
+  Future<void> setPauseOnDisconnect(bool enabled) async {
+    pauseOnDisconnect = enabled;
+    await _savePlaybackSettings();
+  }
+
+  Future<void> setInterruptionMode(AudioInterruptionMode mode) async {
+    interruptionMode = mode;
+    if (mode == AudioInterruptionMode.ignore && _duckFactor != 1.0) {
+      _duckFactor = 1.0;
+      _updateFadeVolumes();
+    }
+    await _savePlaybackSettings();
+  }
+
+  void handleBecomingNoisy() {
+    if (pauseOnDisconnect && player.playing) {
+      unawaited(pause());
+    }
+  }
+
+  void handleAudioInterruption(AudioInterruptionEvent event) {
+    if (interruptionMode == AudioInterruptionMode.ignore) return;
+    if (event.begin) {
+      if (interruptionMode == AudioInterruptionMode.duck &&
+          (event.type == AudioInterruptionType.duck ||
+              event.type == AudioInterruptionType.pause)) {
+        _duckFactor = 0.3;
+        _updateFadeVolumes();
+        return;
+      }
+      _resumeAfterInterruption =
+          player.playing && event.type != AudioInterruptionType.unknown;
+      unawaited(pause());
+      return;
+    }
+    if (_duckFactor != 1.0) {
+      _duckFactor = 1.0;
+      _updateFadeVolumes();
+    }
+    if (_resumeAfterInterruption) {
+      _resumeAfterInterruption = false;
+      if (event.type == AudioInterruptionType.pause ||
+          event.type == AudioInterruptionType.duck) {
+        unawaited(play());
+      }
+    }
   }
 
   Future<void> setCrossfade({required bool enabled, int? seconds}) async {
@@ -556,6 +638,9 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
         ],
         'manualCrossfade': manualCrossfade,
         'gapless': gapless,
+        'skipSilence': skipSilence,
+        'pauseOnDisconnect': pauseOnDisconnect,
+        'interruptionMode': interruptionMode.name,
         'equalizerEnabled': equalizerEnabled,
         'equalizerGains': equalizerGains,
         'equalizerLayout': 1,
@@ -637,7 +722,9 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
 
   void _setPlayerVolume(AudioPlayer target, double value) {
     unawaited(
-      target.setVolume(value.clamp(0.0, 1.0)).catchError((Object _) {}),
+      target
+          .setVolume((value * _duckFactor).clamp(0.0, 1.0))
+          .catchError((Object _) {}),
     );
   }
 
@@ -806,6 +893,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       incoming = candidate;
       _incoming = incoming;
       _incomingEntry = entry;
+      if (skipSilence) unawaited(_applySkipSilence(incoming));
       await incoming.setVolume(0);
       final gain = await _gainFor(track);
       if (_incoming != incoming) return null;
@@ -1469,6 +1557,14 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   Future<void> configureSession() async {
     final session = await AudioSession.instance;
     await session.configure(const AudioSessionConfiguration.music());
+    await _noisySub?.cancel();
+    await _interruptionSub?.cancel();
+    _noisySub = session.becomingNoisyEventStream.listen(
+      (_) => handleBecomingNoisy(),
+    );
+    _interruptionSub = session.interruptionEventStream.listen(
+      handleAudioInterruption,
+    );
   }
 
   void _publish() {
@@ -2174,6 +2270,8 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     await player.stop();
     if (_loading || _updatingNativeQueue) await _operations;
     _closed = true;
+    unawaited(_noisySub?.cancel());
+    unawaited(_interruptionSub?.cancel());
     for (final subscription in [..._subscriptions, ..._playerSubscriptions]) {
       // Cancellation stops delivery immediately; do not wait on UI stream clocks.
       unawaited(subscription.cancel());

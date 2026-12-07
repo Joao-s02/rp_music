@@ -2337,4 +2337,148 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get mediaToolsOpenFailed =>
       'Impossible d\'ouvrir l\'éditeur. Vérifiez son installation et réessayez.';
+
+  @override
+  String get themeModeTitle => 'Mode du thème';
+
+  @override
+  String get themeModeSystem => 'Suivre le système';
+
+  @override
+  String get themeModeLight => 'Thème clair';
+
+  @override
+  String get hapticFeedback => 'Retour haptique';
+
+  @override
+  String get hapticFeedbackSubtitle =>
+      'Légère vibration lors du glissement de la barre ou de l\'appui sur les commandes principales.';
+
+  @override
+  String get enabledLabel => 'Activé';
+
+  @override
+  String get disabledLabel => 'Désactivé';
+
+  @override
+  String get skipSilenceTitle => 'Ignorer les silences';
+
+  @override
+  String get skipSilenceSubtitle =>
+      'Passe les longs passages silencieux pendant la lecture.';
+
+  @override
+  String get audioFocusSection => 'Écouteurs et interruptions';
+
+  @override
+  String get pauseOnDisconnectTitle => 'Mettre en pause si débranché';
+
+  @override
+  String get pauseOnDisconnectSubtitle =>
+      'Met automatiquement la musique en pause si vous déconnectez un casque ou Bluetooth.';
+
+  @override
+  String get audioInterruptionsTitle => 'Lors des interruptions audio';
+
+  @override
+  String get audioInterruptionPause => 'Pause et reprise';
+
+  @override
+  String get audioInterruptionDuck => 'Baisser le volume';
+
+  @override
+  String get audioInterruptionIgnore => 'Ignorer';
+
+  @override
+  String get lyricFontSizeTitle => 'Taille des paroles';
+
+  @override
+  String get lyricFontSizeCompact => 'Compacte';
+
+  @override
+  String get lyricFontSizeNormal => 'Normale';
+
+  @override
+  String get lyricFontSizeLarge => 'Grande';
+
+  @override
+  String get keepScreenOnLyricsTitle => 'Garder l\'écran allumé';
+
+  @override
+  String get keepScreenOnLyricsSubtitle =>
+      'Empêche l\'écran de s\'éteindre pendant l\'affichage des paroles.';
+
+  @override
+  String get cacheAndMaintenanceSection => 'Cache et maintenance';
+
+  @override
+  String get storageCacheTitle => 'Cache stocké';
+
+  @override
+  String get storageCacheCalculating => 'Calcul de la taille…';
+
+  @override
+  String storageCacheBreakdown(
+    String thumbnails,
+    String portraits,
+    String lyrics,
+  ) {
+    return 'Miniatures : $thumbnails · Portraits : $portraits · Paroles : $lyrics';
+  }
+
+  @override
+  String get clearCacheAction => 'Vider le cache visuel';
+
+  @override
+  String get clearCacheConfirmTitle => 'Vider le cache visuel ?';
+
+  @override
+  String get clearCacheConfirmBody =>
+      'Supprime les miniatures de pochettes et portraits en cache pour libérer de l\'espace. Vos playlists, favoris, paroles et statistiques sont conservés.';
+
+  @override
+  String get cacheClearedMessage => 'Cache visuel vidé.';
+
+  @override
+  String get rescanMetadataTitle => 'Réanalyser les métadonnées';
+
+  @override
+  String get rescanMetadataSubtitle =>
+      'Relit le titre, l\'artiste, l\'album et les pochettes de votre bibliothèque.';
+
+  @override
+  String get rescanMetadataDone => 'Métadonnées mises à jour.';
+
+  @override
+  String get backupSectionSubtitle =>
+      'Statistiques, playlists locales et favoris';
+
+  @override
+  String get playlistsBackupSection => 'Playlists et favoris';
+
+  @override
+  String get exportPlaylistsTitle => 'Exporter playlists et favoris';
+
+  @override
+  String get exportPlaylistsSubtitle =>
+      'Enregistre vos playlists manuelles et favoris dans un fichier JSON.';
+
+  @override
+  String get restorePlaylistsTitle => 'Restaurer playlists et favoris';
+
+  @override
+  String get restorePlaylistsSubtitle =>
+      'Importe et fusionne une sauvegarde JSON précédente.';
+
+  @override
+  String get restorePlaylistsConfirm =>
+      'Les favoris seront ajoutés et les playlists manuelles du fichier seront mises à jour. Vos autres playlists locales sont conservées.';
+
+  @override
+  String get playlistsBackupSaved => 'Sauvegarde des playlists enregistrée.';
+
+  @override
+  String playlistsBackupRestored(int playlists, int favorites) {
+    return '$playlists playlists et $favorites favoris restaurés.';
+  }
 }

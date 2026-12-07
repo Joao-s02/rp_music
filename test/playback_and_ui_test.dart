@@ -148,6 +148,13 @@ class FakePlayer implements AudioPlayer {
   }
 
   @override
+  bool skipSilenceEnabled = false;
+  @override
+  Future<void> setSkipSilenceEnabled(bool enabled) async {
+    skipSilenceEnabled = enabled;
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

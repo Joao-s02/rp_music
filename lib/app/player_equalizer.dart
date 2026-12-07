@@ -12,15 +12,14 @@ import '../playback/equalizer_settings.dart';
 import '../playback/music_handler.dart';
 import 'option_menu.dart';
 
-void showPlayerEqualizer(BuildContext context, MusicHandler audio) {
-  showOptionSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    constraints: const BoxConstraints(maxWidth: 620),
-    builder: (_) => _EqualizerSheet(audio: audio),
-  );
-}
+Future<void> showPlayerEqualizer(BuildContext context, MusicHandler audio) =>
+    showOptionSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 620),
+      builder: (_) => _EqualizerSheet(audio: audio),
+    );
 
 enum _EqualizerMode { basic, advanced }
 

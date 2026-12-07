@@ -2313,4 +2313,147 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mediaToolsOpenFailed =>
       'Could not open the editor. Check its installation and try again.';
+
+  @override
+  String get themeModeTitle => 'Theme mode';
+
+  @override
+  String get themeModeSystem => 'Follow system';
+
+  @override
+  String get themeModeLight => 'Light theme';
+
+  @override
+  String get hapticFeedback => 'Haptic feedback';
+
+  @override
+  String get hapticFeedbackSubtitle =>
+      'Gentle vibration when dragging the navigation bar or tapping main controls.';
+
+  @override
+  String get enabledLabel => 'Enabled';
+
+  @override
+  String get disabledLabel => 'Disabled';
+
+  @override
+  String get skipSilenceTitle => 'Skip silence';
+
+  @override
+  String get skipSilenceSubtitle =>
+      'Skips long silent sections during playback.';
+
+  @override
+  String get audioFocusSection => 'Headphones and interruptions';
+
+  @override
+  String get pauseOnDisconnectTitle => 'Pause when headphones disconnect';
+
+  @override
+  String get pauseOnDisconnectSubtitle =>
+      'Automatically pauses playback if wired headphones or Bluetooth disconnect.';
+
+  @override
+  String get audioInterruptionsTitle => 'On audio interruptions';
+
+  @override
+  String get audioInterruptionPause => 'Pause and resume';
+
+  @override
+  String get audioInterruptionDuck => 'Lower volume';
+
+  @override
+  String get audioInterruptionIgnore => 'Ignore';
+
+  @override
+  String get lyricFontSizeTitle => 'Lyric font size';
+
+  @override
+  String get lyricFontSizeCompact => 'Compact';
+
+  @override
+  String get lyricFontSizeNormal => 'Normal';
+
+  @override
+  String get lyricFontSizeLarge => 'Large';
+
+  @override
+  String get keepScreenOnLyricsTitle => 'Keep screen on';
+
+  @override
+  String get keepScreenOnLyricsSubtitle =>
+      'Prevents the screen from turning off while viewing lyrics.';
+
+  @override
+  String get cacheAndMaintenanceSection => 'Cache and maintenance';
+
+  @override
+  String get storageCacheTitle => 'Stored cache';
+
+  @override
+  String get storageCacheCalculating => 'Calculating size…';
+
+  @override
+  String storageCacheBreakdown(
+    String thumbnails,
+    String portraits,
+    String lyrics,
+  ) {
+    return 'Thumbnails: $thumbnails · Portraits: $portraits · Lyrics: $lyrics';
+  }
+
+  @override
+  String get clearCacheAction => 'Clear visual cache';
+
+  @override
+  String get clearCacheConfirmTitle => 'Clear visual cache?';
+
+  @override
+  String get clearCacheConfirmBody =>
+      'Removes cached cover thumbnails and artist portraits to free up space. Your playlists, favorites, lyrics, and stats are kept.';
+
+  @override
+  String get cacheClearedMessage => 'Visual cache cleared.';
+
+  @override
+  String get rescanMetadataTitle => 'Rescan metadata';
+
+  @override
+  String get rescanMetadataSubtitle =>
+      'Re-reads title, artist, album, and artwork from your library.';
+
+  @override
+  String get rescanMetadataDone => 'Metadata updated.';
+
+  @override
+  String get backupSectionSubtitle => 'Stats, local playlists, and favorites';
+
+  @override
+  String get playlistsBackupSection => 'Playlists and favorites';
+
+  @override
+  String get exportPlaylistsTitle => 'Export playlists and favorites';
+
+  @override
+  String get exportPlaylistsSubtitle =>
+      'Saves your manual playlists and favorites to a JSON file.';
+
+  @override
+  String get restorePlaylistsTitle => 'Restore playlists and favorites';
+
+  @override
+  String get restorePlaylistsSubtitle =>
+      'Imports and merges a previous JSON backup.';
+
+  @override
+  String get restorePlaylistsConfirm =>
+      'Favorites will be added and manual playlists from the file will be updated. Your other local playlists are kept.';
+
+  @override
+  String get playlistsBackupSaved => 'Playlists backup saved.';
+
+  @override
+  String playlistsBackupRestored(int playlists, int favorites) {
+    return 'Restored $playlists playlists and $favorites favorites.';
+  }
 }

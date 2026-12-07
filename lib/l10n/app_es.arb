@@ -1089,5 +1089,60 @@
   "mediaToolsWindowsPending": "El editor para Windows está pendiente. RP Music conserva la reproducción habitual.",
   "mediaToolsInstallHint": "Instala el complemento RP Edits para crear vídeos. Se instala por separado y no modifica tu música.",
   "mediaToolsEditCopy": "Editar una copia de esta canción",
-  "mediaToolsOpenFailed": "No se pudo abrir el editor. Revisa su instalación y vuelve a intentarlo."
+  "mediaToolsOpenFailed": "No se pudo abrir el editor. Revisa su instalación y vuelve a intentarlo.",
+  "themeModeTitle": "Modo de tema",
+  "themeModeSystem": "Seguir al sistema",
+  "themeModeLight": "Tema claro",
+  "hapticFeedback": "Respuesta háptica",
+  "hapticFeedbackSubtitle": "Vibración suave al deslizar la barra o pulsar controles principales.",
+  "enabledLabel": "Activado",
+  "disabledLabel": "Desactivado",
+  "skipSilenceTitle": "Omitir silencios",
+  "skipSilenceSubtitle": "Salta tramos largos en silencio durante la reproducción.",
+  "audioFocusSection": "Auriculares e interrupciones",
+  "pauseOnDisconnectTitle": "Pausar al desconectar auriculares",
+  "pauseOnDisconnectSubtitle": "Detiene la música automáticamente si desconectas auriculares o Bluetooth.",
+  "audioInterruptionsTitle": "Al recibir interrupciones",
+  "audioInterruptionPause": "Pausar y reanudar",
+  "audioInterruptionDuck": "Bajar volumen",
+  "audioInterruptionIgnore": "Ignorar",
+  "lyricFontSizeTitle": "Tamaño de letra",
+  "lyricFontSizeCompact": "Compacto",
+  "lyricFontSizeNormal": "Normal",
+  "lyricFontSizeLarge": "Grande",
+  "keepScreenOnLyricsTitle": "Mantener pantalla encendida",
+  "keepScreenOnLyricsSubtitle": "Evita que la pantalla se apague mientras ves las letras.",
+  "cacheAndMaintenanceSection": "Caché y mantenimiento",
+  "storageCacheTitle": "Caché almacenada",
+  "storageCacheCalculating": "Calculando tamaño…",
+  "storageCacheBreakdown": "Miniaturas: {thumbnails} · Retratos: {portraits} · Letras: {lyrics}",
+  "@storageCacheBreakdown": {
+    "placeholders": {
+      "thumbnails": { "type": "String" },
+      "portraits": { "type": "String" },
+      "lyrics": { "type": "String" }
+    }
+  },
+  "clearCacheAction": "Limpiar caché visual",
+  "clearCacheConfirmTitle": "¿Limpiar caché visual?",
+  "clearCacheConfirmBody": "Elimina las miniaturas de portadas y retratos cacheados para liberar espacio. Tus listas, favoritos, letras y estadísticas no se borran.",
+  "cacheClearedMessage": "Caché visual limpiada.",
+  "rescanMetadataTitle": "Reescanear metadatos",
+  "rescanMetadataSubtitle": "Vuelve a leer título, artista, álbum y carátulas de tu biblioteca.",
+  "rescanMetadataDone": "Metadatos actualizados.",
+  "backupSectionSubtitle": "Estadísticas, listas locales y favoritos",
+  "playlistsBackupSection": "Listas y favoritos",
+  "exportPlaylistsTitle": "Exportar listas y favoritos",
+  "exportPlaylistsSubtitle": "Guarda tus listas manuales y favoritos en un archivo JSON.",
+  "restorePlaylistsTitle": "Restaurar listas y favoritos",
+  "restorePlaylistsSubtitle": "Importa y fusiona un respaldo previo desde JSON.",
+  "restorePlaylistsConfirm": "Se añadirán los favoritos y se actualizarán las listas manuales incluidas en el archivo. Tus demás listas locales se conservan.",
+  "playlistsBackupSaved": "Respaldo de listas guardado.",
+  "playlistsBackupRestored": "Restauradas {playlists} listas y {favorites} favoritos.",
+  "@playlistsBackupRestored": {
+    "placeholders": {
+      "playlists": { "type": "int" },
+      "favorites": { "type": "int" }
+    }
+  }
 }

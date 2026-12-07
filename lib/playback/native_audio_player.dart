@@ -47,6 +47,7 @@ AudioPlayer createNativeAudioPlayer() {
   if (!Platform.isAndroid) return AudioPlayer();
   final equalizer = AndroidEqualizer();
   final player = AudioPlayer(
+    handleInterruptions: false,
     audioPipeline: AudioPipeline(androidAudioEffects: [equalizer]),
   );
   nativeEqualizers[player] = equalizer;

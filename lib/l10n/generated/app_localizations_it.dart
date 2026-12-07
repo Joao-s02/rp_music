@@ -2332,4 +2332,148 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get mediaToolsOpenFailed =>
       'Impossibile aprire l\'editor. Controlla l\'installazione e riprova.';
+
+  @override
+  String get themeModeTitle => 'Modalità tema';
+
+  @override
+  String get themeModeSystem => 'Segui il sistema';
+
+  @override
+  String get themeModeLight => 'Tema chiaro';
+
+  @override
+  String get hapticFeedback => 'Feedback aptico';
+
+  @override
+  String get hapticFeedbackSubtitle =>
+      'Leggera vibrazione quando trascini la barra di navigazione o tocchi i controlli principali.';
+
+  @override
+  String get enabledLabel => 'Attivo';
+
+  @override
+  String get disabledLabel => 'Disattivato';
+
+  @override
+  String get skipSilenceTitle => 'Salta silenzi';
+
+  @override
+  String get skipSilenceSubtitle =>
+      'Salta i lunghi tratti di silenzio durante la riproduzione.';
+
+  @override
+  String get audioFocusSection => 'Cuffie e interruzioni';
+
+  @override
+  String get pauseOnDisconnectTitle => 'Metti in pausa alla disconnessione';
+
+  @override
+  String get pauseOnDisconnectSubtitle =>
+      'Mette automaticamente in pausa la musica se scolleghi cuffie o Bluetooth.';
+
+  @override
+  String get audioInterruptionsTitle => 'Alle interruzioni audio';
+
+  @override
+  String get audioInterruptionPause => 'Pausa e riprendi';
+
+  @override
+  String get audioInterruptionDuck => 'Abbassa volume';
+
+  @override
+  String get audioInterruptionIgnore => 'Ignora';
+
+  @override
+  String get lyricFontSizeTitle => 'Dimensione testo';
+
+  @override
+  String get lyricFontSizeCompact => 'Compatto';
+
+  @override
+  String get lyricFontSizeNormal => 'Normale';
+
+  @override
+  String get lyricFontSizeLarge => 'Grande';
+
+  @override
+  String get keepScreenOnLyricsTitle => 'Mantieni schermo acceso';
+
+  @override
+  String get keepScreenOnLyricsSubtitle =>
+      'Impedisce allo schermo di spegnersi mentre visualizzi i testi.';
+
+  @override
+  String get cacheAndMaintenanceSection => 'Cache e manutenzione';
+
+  @override
+  String get storageCacheTitle => 'Cache salvata';
+
+  @override
+  String get storageCacheCalculating => 'Calcolo dimensione…';
+
+  @override
+  String storageCacheBreakdown(
+    String thumbnails,
+    String portraits,
+    String lyrics,
+  ) {
+    return 'Miniature: $thumbnails · Ritratti: $portraits · Testi: $lyrics';
+  }
+
+  @override
+  String get clearCacheAction => 'Svuota cache visiva';
+
+  @override
+  String get clearCacheConfirmTitle => 'Svuotare la cache visiva?';
+
+  @override
+  String get clearCacheConfirmBody =>
+      'Elimina le miniature delle copertine e i ritratti in cache per liberare spazio. Playlist, preferiti, testi e statistiche non vengono rimossi.';
+
+  @override
+  String get cacheClearedMessage => 'Cache visiva svuotata.';
+
+  @override
+  String get rescanMetadataTitle => 'Riscansiona metadati';
+
+  @override
+  String get rescanMetadataSubtitle =>
+      'Rilegge titolo, artista, album e copertine della tua libreria.';
+
+  @override
+  String get rescanMetadataDone => 'Metadati aggiornati.';
+
+  @override
+  String get backupSectionSubtitle =>
+      'Statistiche, playlist locali e preferiti';
+
+  @override
+  String get playlistsBackupSection => 'Playlist e preferiti';
+
+  @override
+  String get exportPlaylistsTitle => 'Esporta playlist e preferiti';
+
+  @override
+  String get exportPlaylistsSubtitle =>
+      'Salva le tue playlist manuali e i preferiti in un file JSON.';
+
+  @override
+  String get restorePlaylistsTitle => 'Ripristina playlist e preferiti';
+
+  @override
+  String get restorePlaylistsSubtitle =>
+      'Importa e unisce un backup JSON precedente.';
+
+  @override
+  String get restorePlaylistsConfirm =>
+      'Verranno aggiunti i preferiti e aggiornate le playlist manuali incluse nel file. Le altre playlist locali restano invariate.';
+
+  @override
+  String get playlistsBackupSaved => 'Backup delle playlist salvato.';
+
+  @override
+  String playlistsBackupRestored(int playlists, int favorites) {
+    return 'Ripristinate $playlists playlist e $favorites preferiti.';
+  }
 }

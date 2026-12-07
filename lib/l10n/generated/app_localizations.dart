@@ -4333,6 +4333,262 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'No se pudo abrir el editor. Revisa su instalación y vuelve a intentarlo.'**
   String get mediaToolsOpenFailed;
+
+  /// No description provided for @themeModeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Modo de tema'**
+  String get themeModeTitle;
+
+  /// No description provided for @themeModeSystem.
+  ///
+  /// In es, this message translates to:
+  /// **'Seguir al sistema'**
+  String get themeModeSystem;
+
+  /// No description provided for @themeModeLight.
+  ///
+  /// In es, this message translates to:
+  /// **'Tema claro'**
+  String get themeModeLight;
+
+  /// No description provided for @hapticFeedback.
+  ///
+  /// In es, this message translates to:
+  /// **'Respuesta háptica'**
+  String get hapticFeedback;
+
+  /// No description provided for @hapticFeedbackSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Vibración suave al deslizar la barra o pulsar controles principales.'**
+  String get hapticFeedbackSubtitle;
+
+  /// No description provided for @enabledLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Activado'**
+  String get enabledLabel;
+
+  /// No description provided for @disabledLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Desactivado'**
+  String get disabledLabel;
+
+  /// No description provided for @skipSilenceTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Omitir silencios'**
+  String get skipSilenceTitle;
+
+  /// No description provided for @skipSilenceSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Salta tramos largos en silencio durante la reproducción.'**
+  String get skipSilenceSubtitle;
+
+  /// No description provided for @audioFocusSection.
+  ///
+  /// In es, this message translates to:
+  /// **'Auriculares e interrupciones'**
+  String get audioFocusSection;
+
+  /// No description provided for @pauseOnDisconnectTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Pausar al desconectar auriculares'**
+  String get pauseOnDisconnectTitle;
+
+  /// No description provided for @pauseOnDisconnectSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Detiene la música automáticamente si desconectas auriculares o Bluetooth.'**
+  String get pauseOnDisconnectSubtitle;
+
+  /// No description provided for @audioInterruptionsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Al recibir interrupciones'**
+  String get audioInterruptionsTitle;
+
+  /// No description provided for @audioInterruptionPause.
+  ///
+  /// In es, this message translates to:
+  /// **'Pausar y reanudar'**
+  String get audioInterruptionPause;
+
+  /// No description provided for @audioInterruptionDuck.
+  ///
+  /// In es, this message translates to:
+  /// **'Bajar volumen'**
+  String get audioInterruptionDuck;
+
+  /// No description provided for @audioInterruptionIgnore.
+  ///
+  /// In es, this message translates to:
+  /// **'Ignorar'**
+  String get audioInterruptionIgnore;
+
+  /// No description provided for @lyricFontSizeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Tamaño de letra'**
+  String get lyricFontSizeTitle;
+
+  /// No description provided for @lyricFontSizeCompact.
+  ///
+  /// In es, this message translates to:
+  /// **'Compacto'**
+  String get lyricFontSizeCompact;
+
+  /// No description provided for @lyricFontSizeNormal.
+  ///
+  /// In es, this message translates to:
+  /// **'Normal'**
+  String get lyricFontSizeNormal;
+
+  /// No description provided for @lyricFontSizeLarge.
+  ///
+  /// In es, this message translates to:
+  /// **'Grande'**
+  String get lyricFontSizeLarge;
+
+  /// No description provided for @keepScreenOnLyricsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Mantener pantalla encendida'**
+  String get keepScreenOnLyricsTitle;
+
+  /// No description provided for @keepScreenOnLyricsSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Evita que la pantalla se apague mientras ves las letras.'**
+  String get keepScreenOnLyricsSubtitle;
+
+  /// No description provided for @cacheAndMaintenanceSection.
+  ///
+  /// In es, this message translates to:
+  /// **'Caché y mantenimiento'**
+  String get cacheAndMaintenanceSection;
+
+  /// No description provided for @storageCacheTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Caché almacenada'**
+  String get storageCacheTitle;
+
+  /// No description provided for @storageCacheCalculating.
+  ///
+  /// In es, this message translates to:
+  /// **'Calculando tamaño…'**
+  String get storageCacheCalculating;
+
+  /// No description provided for @storageCacheBreakdown.
+  ///
+  /// In es, this message translates to:
+  /// **'Miniaturas: {thumbnails} · Retratos: {portraits} · Letras: {lyrics}'**
+  String storageCacheBreakdown(
+    String thumbnails,
+    String portraits,
+    String lyrics,
+  );
+
+  /// No description provided for @clearCacheAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Limpiar caché visual'**
+  String get clearCacheAction;
+
+  /// No description provided for @clearCacheConfirmTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Limpiar caché visual?'**
+  String get clearCacheConfirmTitle;
+
+  /// No description provided for @clearCacheConfirmBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Elimina las miniaturas de portadas y retratos cacheados para liberar espacio. Tus listas, favoritos, letras y estadísticas no se borran.'**
+  String get clearCacheConfirmBody;
+
+  /// No description provided for @cacheClearedMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Caché visual limpiada.'**
+  String get cacheClearedMessage;
+
+  /// No description provided for @rescanMetadataTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Reescanear metadatos'**
+  String get rescanMetadataTitle;
+
+  /// No description provided for @rescanMetadataSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Vuelve a leer título, artista, álbum y carátulas de tu biblioteca.'**
+  String get rescanMetadataSubtitle;
+
+  /// No description provided for @rescanMetadataDone.
+  ///
+  /// In es, this message translates to:
+  /// **'Metadatos actualizados.'**
+  String get rescanMetadataDone;
+
+  /// No description provided for @backupSectionSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Estadísticas, listas locales y favoritos'**
+  String get backupSectionSubtitle;
+
+  /// No description provided for @playlistsBackupSection.
+  ///
+  /// In es, this message translates to:
+  /// **'Listas y favoritos'**
+  String get playlistsBackupSection;
+
+  /// No description provided for @exportPlaylistsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Exportar listas y favoritos'**
+  String get exportPlaylistsTitle;
+
+  /// No description provided for @exportPlaylistsSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Guarda tus listas manuales y favoritos en un archivo JSON.'**
+  String get exportPlaylistsSubtitle;
+
+  /// No description provided for @restorePlaylistsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Restaurar listas y favoritos'**
+  String get restorePlaylistsTitle;
+
+  /// No description provided for @restorePlaylistsSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Importa y fusiona un respaldo previo desde JSON.'**
+  String get restorePlaylistsSubtitle;
+
+  /// No description provided for @restorePlaylistsConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'Se añadirán los favoritos y se actualizarán las listas manuales incluidas en el archivo. Tus demás listas locales se conservan.'**
+  String get restorePlaylistsConfirm;
+
+  /// No description provided for @playlistsBackupSaved.
+  ///
+  /// In es, this message translates to:
+  /// **'Respaldo de listas guardado.'**
+  String get playlistsBackupSaved;
+
+  /// No description provided for @playlistsBackupRestored.
+  ///
+  /// In es, this message translates to:
+  /// **'Restauradas {playlists} listas y {favorites} favoritos.'**
+  String playlistsBackupRestored(int playlists, int favorites);
 }
 
 class _AppLocalizationsDelegate

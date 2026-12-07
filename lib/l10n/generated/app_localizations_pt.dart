@@ -2332,4 +2332,148 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get mediaToolsOpenFailed =>
       'Não foi possível abrir o editor. Verifique a instalação e tente novamente.';
+
+  @override
+  String get themeModeTitle => 'Modo de tema';
+
+  @override
+  String get themeModeSystem => 'Seguir o sistema';
+
+  @override
+  String get themeModeLight => 'Tema claro';
+
+  @override
+  String get hapticFeedback => 'Resposta tátil';
+
+  @override
+  String get hapticFeedbackSubtitle =>
+      'Vibração suave ao arrastar a barra de navegação ou tocar nos controles principais.';
+
+  @override
+  String get enabledLabel => 'Ativado';
+
+  @override
+  String get disabledLabel => 'Desativado';
+
+  @override
+  String get skipSilenceTitle => 'Pular silêncios';
+
+  @override
+  String get skipSilenceSubtitle =>
+      'Avança trechos longos em silêncio durante a reprodução.';
+
+  @override
+  String get audioFocusSection => 'Fones e interrupções';
+
+  @override
+  String get pauseOnDisconnectTitle => 'Pausar ao desconectar fones';
+
+  @override
+  String get pauseOnDisconnectSubtitle =>
+      'Pausa automaticamente a música se desconectar fones ou Bluetooth.';
+
+  @override
+  String get audioInterruptionsTitle => 'Ao receber interrupções';
+
+  @override
+  String get audioInterruptionPause => 'Pausar e retomar';
+
+  @override
+  String get audioInterruptionDuck => 'Reduzir volume';
+
+  @override
+  String get audioInterruptionIgnore => 'Ignorar';
+
+  @override
+  String get lyricFontSizeTitle => 'Tamanho da letra';
+
+  @override
+  String get lyricFontSizeCompact => 'Compacto';
+
+  @override
+  String get lyricFontSizeNormal => 'Normal';
+
+  @override
+  String get lyricFontSizeLarge => 'Grande';
+
+  @override
+  String get keepScreenOnLyricsTitle => 'Manter tela ligada';
+
+  @override
+  String get keepScreenOnLyricsSubtitle =>
+      'Evita que a tela desligue enquanto você vê as letras.';
+
+  @override
+  String get cacheAndMaintenanceSection => 'Cache e manutenção';
+
+  @override
+  String get storageCacheTitle => 'Cache armazenado';
+
+  @override
+  String get storageCacheCalculating => 'Calculando tamanho…';
+
+  @override
+  String storageCacheBreakdown(
+    String thumbnails,
+    String portraits,
+    String lyrics,
+  ) {
+    return 'Miniaturas: $thumbnails · Retratos: $portraits · Letras: $lyrics';
+  }
+
+  @override
+  String get clearCacheAction => 'Limpar cache visual';
+
+  @override
+  String get clearCacheConfirmTitle => 'Limpar cache visual?';
+
+  @override
+  String get clearCacheConfirmBody =>
+      'Remove miniaturas de capas e retratos em cache para liberar espaço. Suas playlists, favoritos, letras e estatísticas são mantidos.';
+
+  @override
+  String get cacheClearedMessage => 'Cache visual limpo.';
+
+  @override
+  String get rescanMetadataTitle => 'Reescanear metadados';
+
+  @override
+  String get rescanMetadataSubtitle =>
+      'Relê título, artista, álbum e capas da sua biblioteca.';
+
+  @override
+  String get rescanMetadataDone => 'Metadados atualizados.';
+
+  @override
+  String get backupSectionSubtitle =>
+      'Estatísticas, playlists locais e favoritos';
+
+  @override
+  String get playlistsBackupSection => 'Playlists e favoritos';
+
+  @override
+  String get exportPlaylistsTitle => 'Exportar playlists e favoritos';
+
+  @override
+  String get exportPlaylistsSubtitle =>
+      'Salva suas playlists manuais e favoritos em um arquivo JSON.';
+
+  @override
+  String get restorePlaylistsTitle => 'Restaurar playlists e favoritos';
+
+  @override
+  String get restorePlaylistsSubtitle =>
+      'Importa e mescla um backup anterior em JSON.';
+
+  @override
+  String get restorePlaylistsConfirm =>
+      'Os favoritos serão adicionados e as playlists manuais do arquivo serão atualizadas. Suas outras playlists locais serão mantidas.';
+
+  @override
+  String get playlistsBackupSaved => 'Backup das playlists salvo.';
+
+  @override
+  String playlistsBackupRestored(int playlists, int favorites) {
+    return 'Restauradas $playlists playlists e $favorites favoritos.';
+  }
 }

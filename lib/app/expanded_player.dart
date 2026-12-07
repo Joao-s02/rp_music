@@ -519,6 +519,11 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                           reduced: reduced,
                           icon: const ThemeIcon('shuffle', Icons.shuffle),
                           onPressed: () {
+                            if (library.hapticsEnabled &&
+                                defaultTargetPlatform ==
+                                    TargetPlatform.android) {
+                              HapticFeedback.selectionClick();
+                            }
                             setState(() => audio.shuffle = !audio.shuffle);
                             audio.saveSession();
                           },
@@ -568,8 +573,14 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                       ? 30
                                       : (dense ? 34 : 40),
                                 ),
-                                onPressed: () =>
-                                    playing ? audio.pause() : audio.play(),
+                                onPressed: () {
+                                  if (library.hapticsEnabled &&
+                                      defaultTargetPlatform ==
+                                          TargetPlatform.android) {
+                                    HapticFeedback.lightImpact();
+                                  }
+                                  playing ? audio.pause() : audio.play();
+                                },
                                 icon: ThemeIcon(
                                   playing ? 'pause' : 'play',
                                   playing
@@ -604,8 +615,14 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                       ? 28
                                       : (dense ? 32 : 36),
                                 ),
-                                onPressed: () =>
-                                    playing ? audio.pause() : audio.play(),
+                                onPressed: () {
+                                  if (library.hapticsEnabled &&
+                                      defaultTargetPlatform ==
+                                          TargetPlatform.android) {
+                                    HapticFeedback.lightImpact();
+                                  }
+                                  playing ? audio.pause() : audio.play();
+                                },
                                 icon: ThemeIcon(
                                   playing ? 'pause' : 'play',
                                   playing
@@ -653,15 +670,22 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                 ? Icons.repeat_one_rounded
                                 : Icons.repeat_rounded,
                           ),
-                          onPressed: () => setState(() {
-                            audio.setRepeatMode(switch (audio.repeatMode) {
-                              AudioServiceRepeatMode.none =>
-                                AudioServiceRepeatMode.all,
-                              AudioServiceRepeatMode.all =>
-                                AudioServiceRepeatMode.one,
-                              _ => AudioServiceRepeatMode.none,
+                          onPressed: () {
+                            if (library.hapticsEnabled &&
+                                defaultTargetPlatform ==
+                                    TargetPlatform.android) {
+                              HapticFeedback.selectionClick();
+                            }
+                            setState(() {
+                              audio.setRepeatMode(switch (audio.repeatMode) {
+                                AudioServiceRepeatMode.none =>
+                                  AudioServiceRepeatMode.all,
+                                AudioServiceRepeatMode.all =>
+                                  AudioServiceRepeatMode.one,
+                                _ => AudioServiceRepeatMode.none,
+                              });
                             });
-                          }),
+                          },
                         ),
                       ),
                     ],
@@ -714,17 +738,49 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                     ),
                     onPressed: item == null
                         ? null
-                        : () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => LyricsView(
-                                motion: library.lyricStyle,
-                                audio: audio,
-                                controller: library.lyrics,
-                                loadCover: library.thumbnailFor,
-                                animate: library.animateTabChanges,
-                              ),
-                            ),
-                          ),
+                        : () {
+                            final view = LyricsView(
+                              motion: library.lyricStyle,
+                              audio: audio,
+                              controller: library.lyrics,
+                              loadCover: library.thumbnailFor,
+                              animate: library.animateTabChanges,
+                              keepScreenOn: library.keepScreenOnLyrics,
+                              fontSize: library.lyricFontSize,
+                            );
+                            final animate = !reduced;
+                            Navigator.of(context).push(
+                              defaultTargetPlatform == TargetPlatform.android
+                                  ? PageRouteBuilder<void>(
+                                      transitionDuration: animate
+                                          ? const Duration(milliseconds: 240)
+                                          : Duration.zero,
+                                      reverseTransitionDuration: animate
+                                          ? const Duration(milliseconds: 200)
+                                          : Duration.zero,
+                                      pageBuilder: (_, _, _) => view,
+                                      transitionsBuilder:
+                                          (_, animation, _, child) =>
+                                              SlideTransition(
+                                                position:
+                                                    Tween(
+                                                      begin: const Offset(0, 1),
+                                                      end: Offset.zero,
+                                                    ).animate(
+                                                      CurvedAnimation(
+                                                        parent: animation,
+                                                        curve:
+                                                            Curves.easeOutCubic,
+                                                      ),
+                                                    ),
+                                                child: child,
+                                              ),
+                                    )
+                                  : MaterialPageRoute<void>(
+                                      builder: (_) => view,
+                                    ),
+                            );
+                          },
                   ),
                   _PlayerAction(
                     dense: dense,

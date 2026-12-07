@@ -9,10 +9,12 @@ class SlideNavigation extends StatefulWidget {
     required this.selectedIndex,
     required this.onDestinationSelected,
     required this.destinations,
+    this.haptics = true,
   });
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final List<Widget> destinations;
+  final bool haptics;
   @override
   State<SlideNavigation> createState() => _SlideNavigationState();
 }
@@ -33,6 +35,7 @@ class _SlideNavigationState extends State<SlideNavigation> {
     if (preview == next) return;
     if (next != null &&
         next != (preview ?? widget.selectedIndex) &&
+        widget.haptics &&
         Theme.of(context).platform == TargetPlatform.android) {
       HapticFeedback.selectionClick();
     }

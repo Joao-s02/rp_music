@@ -25,6 +25,22 @@ import 'app_icon.dart';
 const minInterfaceScalePercent = 85;
 const maxInterfaceScalePercent = 120;
 
+enum AppThemeMode { system, light, dark }
+
+class CacheUsage {
+  const CacheUsage({
+    required this.thumbnailsBytes,
+    required this.portraitsBytes,
+    required this.lyricsBytes,
+  });
+
+  final int thumbnailsBytes;
+  final int portraitsBytes;
+  final int lyricsBytes;
+
+  int get totalBytes => thumbnailsBytes + portraitsBytes + lyricsBytes;
+}
+
 class LibraryController extends ChangeNotifier {
   LibraryController(
     this.store,
@@ -109,9 +125,15 @@ class LibraryController extends ChangeNotifier {
   bool ascending = true;
   List<Track> ordered(Iterable<Track> source) =>
       sortTracks(source, sort, ascending);
-  bool dark = true;
+  AppThemeMode themeMode = AppThemeMode.dark;
+  bool get dark => themeMode != AppThemeMode.light;
+  set dark(bool value) =>
+      themeMode = value ? AppThemeMode.dark : AppThemeMode.light;
   bool amoled = false;
   bool glassPalette = false;
+  bool hapticsEnabled = true;
+  bool keepScreenOnLyrics = false;
+  String lyricFontSize = 'normal';
   String lyricStyle = 'Original RP';
   final _palettes = <(String, int?), Future<List<Color>>>{};
   Future<List<Color>> coverPalette(String id) {
@@ -429,6 +451,19 @@ class LibraryController extends ChangeNotifier {
         .clamp(minInterfaceScalePercent, maxInterfaceScalePercent)
         .toInt();
     final nextDark = json['dark'] as bool? ?? true;
+    final nextThemeMode =
+        AppThemeMode.values
+            .where((mode) => mode.name == json['themeMode'])
+            .firstOrNull ??
+        (nextDark ? AppThemeMode.dark : AppThemeMode.light);
+    final nextHapticsEnabled = json['hapticsEnabled'] != false;
+    final nextKeepScreenOnLyrics = json['keepScreenOnLyrics'] == true;
+    final rawFontSize = json['lyricFontSize'];
+    final nextLyricFontSize =
+        rawFontSize is String &&
+            const {'compact', 'normal', 'large'}.contains(rawFontSize)
+        ? rawFontSize
+        : 'normal';
     final nextArtistPhotos = json['artistPhotosEnabled'] == true;
     final rawLanguage = json['languageCode'];
     final nextLanguage =
@@ -459,8 +494,11 @@ class LibraryController extends ChangeNotifier {
       playlistMeta = nextMeta;
       sort = nextSort;
       ascending = nextAscending;
-      dark = nextDark;
+      themeMode = nextThemeMode;
       amoled = json['amoled'] == true;
+      hapticsEnabled = nextHapticsEnabled;
+      keepScreenOnLyrics = nextKeepScreenOnLyrics;
+      lyricFontSize = nextLyricFontSize;
       mixCollage = json['mixCollage'] as String? ?? 'mosaic';
       rotateMixCollage = json['rotateMixCollage'] == true;
       lessOften.clear();
@@ -542,8 +580,12 @@ class LibraryController extends ChangeNotifier {
       'playlists': playlists.map((k, v) => MapEntry(k, List<String>.of(v))),
       'sort': sort.name,
       'ascending': ascending,
+      'themeMode': themeMode.name,
       'dark': dark,
       'amoled': amoled,
+      'hapticsEnabled': hapticsEnabled,
+      'keepScreenOnLyrics': keepScreenOnLyrics,
+      'lyricFontSize': lyricFontSize,
       'accentColor': accentColor,
       'lyricStyle': lyricStyle,
       'glassPalette': glassPalette,
@@ -685,6 +727,69 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
+  Future<void> rescanMetadata() =>
+      _refresh(null, wholeDevice: null, forceMetadata: true);
+
+  Future<int> _directoryBytes(Directory dir) async {
+    var total = 0;
+    try {
+      if (!await dir.exists()) return 0;
+      await for (final entity in dir.list(recursive: true, followLinks: false)) {
+        if (entity is File) {
+          try {
+            total += await entity.length();
+          } on FileSystemException {
+            continue;
+          }
+        }
+      }
+    } on FileSystemException {
+      return total;
+    }
+    return total;
+  }
+
+  Future<CacheUsage> measureCacheUsage() async {
+    final thumbnails = await _directoryBytes(_thumbnailDirectory);
+    final portraits = await _directoryBytes(
+      Directory('${store.directory.path}/artist_portraits'),
+    );
+    final lyricsBytes = await _directoryBytes(
+      Directory('${store.directory.path}/lyrics'),
+    );
+    return CacheUsage(
+      thumbnailsBytes: thumbnails,
+      portraitsBytes: portraits,
+      lyricsBytes: lyricsBytes,
+    );
+  }
+
+  Future<void> _clearDirectory(Directory dir) async {
+    try {
+      if (!await dir.exists()) return;
+      await for (final entity in dir.list(followLinks: false)) {
+        try {
+          await entity.delete(recursive: true);
+        } on FileSystemException {
+          continue;
+        }
+      }
+    } on FileSystemException {
+      // Ignore concurrent filesystem changes when clearing caches.
+    }
+  }
+
+  Future<void> clearVisualCaches() async {
+    releaseImageCaches();
+    _portraits?.dispose();
+    _portraits = null;
+    await _clearDirectory(_thumbnailDirectory);
+    await _clearDirectory(
+      Directory('${store.directory.path}/artist_portraits'),
+    );
+    notifyListeners();
+  }
+
   Future<void> refresh([String? selectedRoot]) =>
       _refresh(selectedRoot, wholeDevice: null);
 
@@ -694,6 +799,7 @@ class LibraryController extends ChangeNotifier {
     String? selectedRoot, {
     bool? wholeDevice,
     bool retryStartupScan = false,
+    bool forceMetadata = false,
   }) async {
     final device = wholeDevice ?? scanWholeDevice;
     final candidate = selectedRoot ?? root;
@@ -712,11 +818,14 @@ class LibraryController extends ChangeNotifier {
     try {
       final filtered = minimumAudioSeconds > 0 || excludedFolders.isNotEmpty;
       Future<ScanResult> scan() async => device
-          ? await files.scanDevice(cached: previousTracks)
+          ? await files.scanDevice(
+              cached: forceMetadata ? const [] : previousTracks,
+            )
           : await files.scan(
               candidate!,
-
-              cached: candidate == previousRoot ? previousTracks : const [],
+              cached: !forceMetadata && candidate == previousRoot
+                  ? previousTracks
+                  : const [],
               onProgress: (progress) {
                 if (progress.discovery) {
                   if (!progress.append) {
@@ -1066,8 +1175,103 @@ class LibraryController extends ChangeNotifier {
     await persist();
   }
 
+  Map<String, dynamic> createPlaylistsBackup() {
+    final manualPlaylists = <String, List<String>>{};
+    final manualMeta = <String, Map<String, dynamic>>{};
+    for (final entry in playlists.entries) {
+      if (automaticPlaylist(entry.key)) continue;
+      manualPlaylists[entry.key] = List<String>.of(entry.value);
+      if (playlistMeta[entry.key] case final meta?) {
+        manualMeta[entry.key] = Map<String, dynamic>.from(meta)
+          ..remove('owner')
+          ..remove('rule');
+      }
+    }
+    return {
+      'schema': 1,
+      'kind': 'rp_music_playlists',
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      'favorites': favorites.toList(),
+      'playlists': manualPlaylists,
+      'playlistMeta': manualMeta,
+    };
+  }
+
+  Future<({int playlists, int favorites})> restorePlaylistsBackup(
+    Object? raw,
+  ) async {
+    if (raw is! Map ||
+        raw['schema'] != 1 ||
+        raw['kind'] != 'rp_music_playlists' ||
+        raw['favorites'] is! List ||
+        raw['playlists'] is! Map) {
+      throw const FormatException('Respaldo de listas inválido.');
+    }
+    final importedFavorites = (raw['favorites'] as List)
+        .whereType<String>()
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    final importedPlaylists = raw['playlists'] as Map;
+    final importedMeta = raw['playlistMeta'] is Map
+        ? raw['playlistMeta'] as Map
+        : const <dynamic, dynamic>{};
+
+    var restoredPlaylists = 0;
+    favorites = {...favorites, ...importedFavorites};
+    for (final entry in importedPlaylists.entries) {
+      final rawName = entry.key;
+      final rawIds = entry.value;
+      if (rawName is! String || rawIds is! List) continue;
+      final name = rawName.trim();
+      if (name.isEmpty || name.length > 80 || automaticPlaylist(name)) continue;
+      final seen = <String>{};
+      final ids = [
+        for (final id in rawIds.whereType<String>())
+          if (id.isNotEmpty && seen.add(id)) id,
+      ];
+      playlists[name] = ids;
+      if (importedMeta[rawName] case final Map meta) {
+        playlistMeta[name] = Map<String, dynamic>.from(meta)
+          ..remove('owner')
+          ..remove('rule');
+      }
+      restoredPlaylists++;
+    }
+    await persist();
+    notifyListeners();
+    return (playlists: restoredPlaylists, favorites: importedFavorites.length);
+  }
+
   Future<void> setLyricStyle(String value) async {
     lyricStyle = value;
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setLyricFontSize(String value) async {
+    if (!const {'compact', 'normal', 'large'}.contains(value) ||
+        lyricFontSize == value) {
+      return;
+    }
+    lyricFontSize = value;
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setKeepScreenOnLyrics(bool value) async {
+    keepScreenOnLyrics = value;
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setHapticsEnabled(bool value) async {
+    hapticsEnabled = value;
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setThemeMode(AppThemeMode value) async {
+    themeMode = value;
     notifyListeners();
     await persist();
   }
@@ -1090,11 +1294,8 @@ class LibraryController extends ChangeNotifier {
     await persist();
   }
 
-  Future<void> setDark(bool value) async {
-    dark = value;
-    notifyListeners();
-    await persist();
-  }
+  Future<void> setDark(bool value) =>
+      setThemeMode(value ? AppThemeMode.dark : AppThemeMode.light);
 
   Future<void> setCloseToTray(bool value) async {
     closeToTray = value;

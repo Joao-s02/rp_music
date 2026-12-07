@@ -2318,4 +2318,148 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get mediaToolsOpenFailed =>
       'Не удалось открыть редактор. Проверьте установку и попробуйте снова.';
+
+  @override
+  String get themeModeTitle => 'Режим темы';
+
+  @override
+  String get themeModeSystem => 'Как в системе';
+
+  @override
+  String get themeModeLight => 'Светлая тема';
+
+  @override
+  String get hapticFeedback => 'Тактильный отклик';
+
+  @override
+  String get hapticFeedbackSubtitle =>
+      'Лёгкая вибрация при перетаскивании панели навигации и нажатии основных кнопок.';
+
+  @override
+  String get enabledLabel => 'Включено';
+
+  @override
+  String get disabledLabel => 'Отключено';
+
+  @override
+  String get skipSilenceTitle => 'Пропуск тишины';
+
+  @override
+  String get skipSilenceSubtitle =>
+      'Пропускает длинные паузы тишины во время воспроизведения.';
+
+  @override
+  String get audioFocusSection => 'Наушники и прерывания';
+
+  @override
+  String get pauseOnDisconnectTitle => 'Пауза при отключении наушников';
+
+  @override
+  String get pauseOnDisconnectSubtitle =>
+      'Автоматически ставит музыку на паузу при отключении наушников или Bluetooth.';
+
+  @override
+  String get audioInterruptionsTitle => 'При аудиопрерываниях';
+
+  @override
+  String get audioInterruptionPause => 'Пауза и возобновление';
+
+  @override
+  String get audioInterruptionDuck => 'Приглушить звук';
+
+  @override
+  String get audioInterruptionIgnore => 'Игнорировать';
+
+  @override
+  String get lyricFontSizeTitle => 'Размер текста';
+
+  @override
+  String get lyricFontSizeCompact => 'Компактный';
+
+  @override
+  String get lyricFontSizeNormal => 'Обычный';
+
+  @override
+  String get lyricFontSizeLarge => 'Крупный';
+
+  @override
+  String get keepScreenOnLyricsTitle => 'Не выключать экран';
+
+  @override
+  String get keepScreenOnLyricsSubtitle =>
+      'Не даёт экрану гаснуть во время просмотра текста песни.';
+
+  @override
+  String get cacheAndMaintenanceSection => 'Кэш и обслуживание';
+
+  @override
+  String get storageCacheTitle => 'Размер кэша';
+
+  @override
+  String get storageCacheCalculating => 'Вычисление размера…';
+
+  @override
+  String storageCacheBreakdown(
+    String thumbnails,
+    String portraits,
+    String lyrics,
+  ) {
+    return 'Миниатюры: $thumbnails · Портреты: $portraits · Тексты: $lyrics';
+  }
+
+  @override
+  String get clearCacheAction => 'Очистить визуальный кэш';
+
+  @override
+  String get clearCacheConfirmTitle => 'Очистить визуальный кэш?';
+
+  @override
+  String get clearCacheConfirmBody =>
+      'Удаляет кэшированные миниатюры обложек и портреты исполнителей для освобождения места. Плейлисты, избранное, тексты и статистика сохранятся.';
+
+  @override
+  String get cacheClearedMessage => 'Визуальный кэш очищен.';
+
+  @override
+  String get rescanMetadataTitle => 'Пересканировать метаданные';
+
+  @override
+  String get rescanMetadataSubtitle =>
+      'Заново считывает названия, исполнителей, альбомы и обложки в библиотеке.';
+
+  @override
+  String get rescanMetadataDone => 'Метаданные обновлены.';
+
+  @override
+  String get backupSectionSubtitle =>
+      'Статистика, локальные плейлисты и избранное';
+
+  @override
+  String get playlistsBackupSection => 'Плейлисты и избранное';
+
+  @override
+  String get exportPlaylistsTitle => 'Экспорт плейлистов и избранного';
+
+  @override
+  String get exportPlaylistsSubtitle =>
+      'Сохраняет ваши плейлисты и избранное в файл JSON.';
+
+  @override
+  String get restorePlaylistsTitle => 'Восстановить плейлисты и избранное';
+
+  @override
+  String get restorePlaylistsSubtitle =>
+      'Импортирует и объединяет резервную копию из JSON.';
+
+  @override
+  String get restorePlaylistsConfirm =>
+      'Избранное будет добавлено, а обычные плейлисты из файла обновлены. Остальные локальные плейлисты сохранятся.';
+
+  @override
+  String get playlistsBackupSaved => 'Резервная копия плейлистов сохранена.';
+
+  @override
+  String playlistsBackupRestored(int playlists, int favorites) {
+    return 'Восстановлено плейлистов: $playlists, избранного: $favorites.';
+  }
 }

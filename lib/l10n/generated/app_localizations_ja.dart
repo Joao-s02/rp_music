@@ -2276,4 +2276,140 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mediaToolsOpenFailed => 'エディタを開けませんでした。インストールを確認して再試行してください。';
+
+  @override
+  String get themeModeTitle => 'テーマモード';
+
+  @override
+  String get themeModeSystem => 'システムに従う';
+
+  @override
+  String get themeModeLight => 'ライトテーマ';
+
+  @override
+  String get hapticFeedback => '触覚フィードバック';
+
+  @override
+  String get hapticFeedbackSubtitle => 'ナビゲーションバーのスライドや主要コントロールの操作時に軽く振動します。';
+
+  @override
+  String get enabledLabel => '有効';
+
+  @override
+  String get disabledLabel => '無効';
+
+  @override
+  String get skipSilenceTitle => '無音部分をスキップ';
+
+  @override
+  String get skipSilenceSubtitle => '再生中の長い無音区間を自動でスキップします。';
+
+  @override
+  String get audioFocusSection => 'イヤホンと割り込み';
+
+  @override
+  String get pauseOnDisconnectTitle => 'イヤホン切断時に一時停止';
+
+  @override
+  String get pauseOnDisconnectSubtitle => '有線イヤホンやBluetoothが切断されると自動で一時停止します。';
+
+  @override
+  String get audioInterruptionsTitle => '音声の割り込み時';
+
+  @override
+  String get audioInterruptionPause => '一時停止して再開';
+
+  @override
+  String get audioInterruptionDuck => '音量を下げる';
+
+  @override
+  String get audioInterruptionIgnore => '無視する';
+
+  @override
+  String get lyricFontSizeTitle => '歌詞の文字サイズ';
+
+  @override
+  String get lyricFontSizeCompact => 'コンパクト';
+
+  @override
+  String get lyricFontSizeNormal => '標準';
+
+  @override
+  String get lyricFontSizeLarge => '大きめ';
+
+  @override
+  String get keepScreenOnLyricsTitle => '画面を常時点灯';
+
+  @override
+  String get keepScreenOnLyricsSubtitle => '歌詞を表示している間は画面が消灯しないようにします。';
+
+  @override
+  String get cacheAndMaintenanceSection => 'キャッシュとメンテナンス';
+
+  @override
+  String get storageCacheTitle => '保存済みキャッシュ';
+
+  @override
+  String get storageCacheCalculating => 'サイズを計算中…';
+
+  @override
+  String storageCacheBreakdown(
+    String thumbnails,
+    String portraits,
+    String lyrics,
+  ) {
+    return 'サムネイル: $thumbnails · ポートレート: $portraits · 歌詞: $lyrics';
+  }
+
+  @override
+  String get clearCacheAction => '画像キャッシュを削除';
+
+  @override
+  String get clearCacheConfirmTitle => '画像キャッシュを削除しますか？';
+
+  @override
+  String get clearCacheConfirmBody =>
+      'キャッシュされたジャケットのサムネイルやアーティスト画像を削除して空き容量を増やします。プレイリスト、お気に入り、歌詞、統計は保持されます。';
+
+  @override
+  String get cacheClearedMessage => '画像キャッシュを削除しました。';
+
+  @override
+  String get rescanMetadataTitle => 'メタデータを再スキャン';
+
+  @override
+  String get rescanMetadataSubtitle => 'ライブラリの曲名、アーティスト、アルバム、ジャケットを再読み込みします。';
+
+  @override
+  String get rescanMetadataDone => 'メタデータを更新しました。';
+
+  @override
+  String get backupSectionSubtitle => '統計、ローカルプレイリスト、お気に入り';
+
+  @override
+  String get playlistsBackupSection => 'プレイリストとお気に入り';
+
+  @override
+  String get exportPlaylistsTitle => 'プレイリストとお気に入りを書き出す';
+
+  @override
+  String get exportPlaylistsSubtitle => '手動プレイリストとお気に入りをJSONファイルに保存します。';
+
+  @override
+  String get restorePlaylistsTitle => 'プレイリストとお気に入りを復元';
+
+  @override
+  String get restorePlaylistsSubtitle => '以前のJSONバックアップを読み込んで統合します。';
+
+  @override
+  String get restorePlaylistsConfirm =>
+      'お気に入りが追加され、ファイル内の手動プレイリストが更新されます。他のローカルプレイリストはそのまま残ります。';
+
+  @override
+  String get playlistsBackupSaved => 'プレイリストのバックアップを保存しました。';
+
+  @override
+  String playlistsBackupRestored(int playlists, int favorites) {
+    return 'プレイリスト$playlists件とお気に入り$favorites件を復元しました。';
+  }
 }

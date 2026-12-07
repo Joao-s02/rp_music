@@ -5,11 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../domain/lyrics.dart';
+import '../themes/theme_library.dart';
 
 class LyricBackdrop extends StatelessWidget {
   const LyricBackdrop({
     super.key,
-    required this.position,
+    this.position = Duration.zero,
     required this.child,
     this.cover,
     this.animate = true,
@@ -20,26 +21,65 @@ class LyricBackdrop extends StatelessWidget {
   final bool animate;
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final reduceMotion = !animate || MediaQuery.disableAnimationsOf(context);
-    final phase = reduceMotion ? 0.0 : position.inMilliseconds / 18000;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final glass = theme.extension<MusicAppearance>()?.isGlass == true;
+    final amoled = dark && colors.surface == Colors.black && !glass;
+    if (amoled) {
+      return DecoratedBox(
+        decoration: const BoxDecoration(color: Colors.black),
+        child: Material(type: MaterialType.transparency, child: child),
+      );
+    }
+    if (glass) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: colors.surface),
+          if (cover != null)
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: ClipRect(
+                  child: ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(
+                      sigmaX: 32,
+                      sigmaY: 32,
+                      tileMode: ui.TileMode.clamp,
+                    ),
+                    child: Image(
+                      image: cover!,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      excludeFromSemantics: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          IgnorePointer(
+            child: ColoredBox(
+              color: dark ? const Color(0x99000000) : const Color(0xbbffffff),
+            ),
+          ),
+          Material(type: MaterialType.transparency, child: child),
+        ],
+      );
+    }
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: dark ? const Color(0xff090b16) : const Color(0xfff6f3fd),
-      ),
+      decoration: BoxDecoration(color: colors.surface),
       child: Stack(
+        fit: StackFit.expand,
         children: [
           Positioned.fill(
-            child: AnimatedContainer(
-              duration: reduceMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 700),
+            child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  center: Alignment(-.6 + math.sin(phase) * .3, -.5),
-                  radius: 1.4,
+                  center: const Alignment(-0.55, -0.52),
+                  radius: 1.2,
                   colors: [
-                    const Color(0xff7943cb).withValues(alpha: dark ? .24 : .09),
+                    colors.primary.withValues(alpha: dark ? 0.16 : 0.09),
                     Colors.transparent,
                   ],
                 ),
@@ -47,16 +87,13 @@ class LyricBackdrop extends StatelessWidget {
             ),
           ),
           Positioned.fill(
-            child: AnimatedContainer(
-              duration: reduceMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 700),
+            child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  center: Alignment(.8, .5 + math.cos(phase) * .25),
-                  radius: 1,
+                  center: const Alignment(0.75, 0.58),
+                  radius: 1.0,
                   colors: [
-                    const Color(0xff47efe0).withValues(alpha: dark ? .12 : .08),
+                    colors.secondary.withValues(alpha: dark ? 0.11 : 0.06),
                     Colors.transparent,
                   ],
                 ),
@@ -65,27 +102,43 @@ class LyricBackdrop extends StatelessWidget {
           ),
           if (cover != null)
             Positioned.fill(
-              child: ClipRect(
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(
-                    sigmaX: 26,
-                    sigmaY: 26,
-                    tileMode: ui.TileMode.clamp,
-                  ),
-                  child: Image(
-                    image: cover!,
-                    fit: BoxFit.cover,
-                    color:
-                        (dark
-                                ? const Color(0xff090b16)
-                                : const Color(0xfff6f3fd))
-                            .withValues(alpha: .76),
-                    colorBlendMode: BlendMode.srcATop,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              child: RepaintBoundary(
+                child: ClipRect(
+                  child: ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(
+                      sigmaX: 28,
+                      sigmaY: 28,
+                      tileMode: ui.TileMode.clamp,
+                    ),
+                    child: Image(
+                      image: cover!,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      excludeFromSemantics: true,
+                      color: colors.surface.withValues(
+                        alpha: dark ? 0.72 : 0.78,
+                      ),
+                      colorBlendMode: BlendMode.srcATop,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),
             ),
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    colors.surface.withValues(alpha: dark ? 0.10 : 0.08),
+                    colors.surface.withValues(alpha: dark ? 0.78 : 0.72),
+                  ],
+                ),
+              ),
+            ),
+          ),
           Material(type: MaterialType.transparency, child: child),
         ],
       ),
@@ -100,6 +153,7 @@ class LyricPhrase extends StatefulWidget {
     required this.position,
     required this.active,
     this.blurInactive = false,
+    this.distance = 1,
     this.motion = 'Original RP',
     this.end,
     this.size = 34,
@@ -112,6 +166,7 @@ class LyricPhrase extends StatefulWidget {
   final String motion;
   final Duration? end;
   final bool blurInactive;
+  final int distance;
   final double size;
   final bool animate;
   final Duration? Function()? readPlayingPosition;
@@ -202,14 +257,17 @@ class _LyricPhraseState extends State<LyricPhrase>
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bright = dark ? Colors.white : colors.onSurface;
-    final dimmed = colors.onSurface.withValues(alpha: .38);
+    final inactiveAlpha = widget.distance <= 1
+        ? 0.48
+        : (widget.distance == 2 ? 0.32 : 0.22);
+    final dimmed = colors.onSurface.withValues(alpha: inactiveAlpha);
     final futureWord = colors.onSurface.withValues(alpha: .30);
     final style = TextStyle(
       fontFamily: 'Plus Jakarta Sans',
       fontSize: widget.size,
-      height: 1.25,
+      height: 1.28,
       fontWeight: FontWeight.w800,
-      letterSpacing: -.8,
+      letterSpacing: -.65,
     );
     final alignment = line.rightAligned
         ? Alignment.centerRight
@@ -226,8 +284,8 @@ class _LyricPhraseState extends State<LyricPhrase>
           shadows: dark && emphasis > 0
               ? [
                   Shadow(
-                    color: colors.primary.withValues(alpha: .2 * emphasis),
-                    blurRadius: 28,
+                    color: colors.primary.withValues(alpha: .18 * emphasis),
+                    blurRadius: 24,
                   ),
                 ]
               : null,
@@ -294,11 +352,44 @@ class _LyricPhraseState extends State<LyricPhrase>
           );
         }
         final focus = widget.motion == 'Enfoque suave';
-        final blur = focus
-            ? 2.4 * (1 - emphasis)
-            : widget.blurInactive
-            ? 1.2 * (1 - emphasis)
+        final blur = (!widget.active && widget.distance <= 3)
+            ? (focus
+                  ? 2.4 * (1 - emphasis)
+                  : widget.blurInactive
+                  ? 1.2 * (1 - emphasis)
+                  : 0.0)
             : 0.0;
+        final phraseContent = line.words.isEmpty
+            ? Text(
+                line.text.isEmpty ? '♪' : line.text,
+                style: phraseStyle,
+                textAlign: textAlign,
+              )
+            : Text.rich(
+                TextSpan(
+                  style: phraseStyle,
+                  children: [
+                    if (line.leadingText.isNotEmpty)
+                      TextSpan(text: line.leadingText),
+                    for (final (index, word) in line.words.indexed)
+                      TextSpan(
+                        text: word.text,
+                        style: TextStyle(
+                          color: Color.lerp(
+                            dimmed,
+                            Color.lerp(
+                              futureWord,
+                              bright,
+                              _wordLight(index, position, animate),
+                            ),
+                            emphasis,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                textAlign: textAlign,
+              );
         return Transform.scale(
           scale: focus
               ? 1
@@ -306,41 +397,12 @@ class _LyricPhraseState extends State<LyricPhrase>
               ? 1 + (widget.active ? .055 * math.sin(math.pi * emphasis) : 0)
               : .96 + .04 * emphasis,
           alignment: alignment,
-          child: ImageFiltered(
-            enabled: blur > 0,
-            imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-            child: line.words.isEmpty
-                ? Text(
-                    line.text.isEmpty ? '♪' : line.text,
-                    style: phraseStyle,
-                    textAlign: textAlign,
-                  )
-                : Text.rich(
-                    TextSpan(
-                      style: phraseStyle,
-                      children: [
-                        if (line.leadingText.isNotEmpty)
-                          TextSpan(text: line.leadingText),
-                        for (final (index, word) in line.words.indexed)
-                          TextSpan(
-                            text: word.text,
-                            style: TextStyle(
-                              color: Color.lerp(
-                                dimmed,
-                                Color.lerp(
-                                  futureWord,
-                                  bright,
-                                  _wordLight(index, position, animate),
-                                ),
-                                emphasis,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    textAlign: textAlign,
-                  ),
-          ),
+          child: blur > 0
+              ? ImageFiltered(
+                  imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                  child: phraseContent,
+                )
+              : phraseContent,
         );
       },
     );
@@ -354,50 +416,97 @@ class LyricSongHeader extends StatelessWidget {
     required this.title,
     required this.artist,
     this.cover,
+    this.compact = false,
   });
   final String title, artist;
   final ImageProvider? cover;
+  final bool compact;
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: SizedBox.square(
-          dimension: 48,
-          child: cover == null
-              ? ColoredBox(
-                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                  child: const Icon(Icons.music_note),
-                )
-              : Image(
-                  image: cover!,
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, _, _) => const Icon(Icons.music_note),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final glass = theme.extension<MusicAppearance>()?.isGlass == true;
+    final primaryInk = glass
+        ? (dark ? Colors.white : Colors.black87)
+        : colors.onSurface;
+    final mutedInk = glass
+        ? primaryInk.withValues(alpha: 0.72)
+        : colors.onSurfaceVariant;
+    final coverSize = compact ? 40.0 : 48.0;
+    final radius = compact ? 10.0 : 12.0;
+    final cleanArtist = artist.trim();
+    return Row(
+      children: [
+        DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(
+              color: (dark ? Colors.white : Colors.black).withValues(
+                alpha: dark ? 0.12 : 0.08,
+              ),
+              width: 0.8,
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: SizedBox.square(
+              dimension: coverSize,
+              child: cover == null
+                  ? ColoredBox(
+                      color: colors.surfaceContainerHigh,
+                      child: Icon(
+                        Icons.music_note,
+                        size: compact ? 20 : 24,
+                        color: mutedInk,
+                      ),
+                    )
+                  : Image(
+                      image: cover!,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => Icon(
+                        Icons.music_note,
+                        size: compact ? 20 : 24,
+                        color: mutedInk,
+                      ),
+                    ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontFamily: 'Plus Jakarta Sans',
+                  fontSize: compact ? 15 : 17,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.25,
+                  color: primaryInk,
                 ),
+              ),
+              if (cleanArtist.isNotEmpty)
+                Text(
+                  cleanArtist,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: compact ? 12.5 : 13.5,
+                    color: mutedInk,
+                  ),
+                ),
+            ],
+          ),
         ),
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            Text(
-              artist,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }

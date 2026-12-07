@@ -14,6 +14,7 @@ import 'song_transition.dart';
 import '../artists/artist_portraits.dart';
 import 'pulse_surface.dart';
 import 'expanded_player.dart';
+import 'player_equalizer.dart' show showPlayerEqualizer;
 import 'album_detail_view.dart';
 import 'track_swipe.dart';
 import 'collection_header.dart';
@@ -212,7 +213,11 @@ class _MusicAppState extends State<MusicApp> with WidgetsBindingObserver {
                   themeAnimationDuration: library.animateTabChanges
                       ? kThemeAnimationDuration
                       : Duration.zero,
-                  themeMode: library.dark ? ThemeMode.dark : ThemeMode.light,
+                  themeMode: switch (library.themeMode) {
+                    AppThemeMode.system => ThemeMode.system,
+                    AppThemeMode.light => ThemeMode.light,
+                    AppThemeMode.dark => ThemeMode.dark,
+                  },
                   builder: (context, child) => AppIconScope(
                     icon: library.appIconPreference == AppIcon.automatic
                         ? _automaticIcon
@@ -947,6 +952,7 @@ class _MusicHomeState extends State<MusicHome>
                               child: GlassNavigation(
                                 child: SlideNavigation(
                                   selectedIndex: page,
+                                  haptics: library.hapticsEnabled,
                                   onDestinationSelected: navigate,
                                   destinations: [
                                     for (var i = 0; i < labels.length; i++)
@@ -2716,7 +2722,7 @@ class _MusicHomeState extends State<MusicHome>
           children: [
             ...settingsDestination(
               matches,
-              'preferencias escala tamaño icono liquid glass',
+              'preferencias escala tamaño icono liquid glass modo tema claro oscuro sistema haptica vibracion letra',
               l10n.appearance,
               Icons.palette_outlined,
               l10n.appearanceSubtitle,
@@ -2724,7 +2730,7 @@ class _MusicHomeState extends State<MusicHome>
             ),
             ...settingsDestination(
               matches,
-              'preferencias crossfade gapless',
+              'preferencias crossfade gapless ecualizador silencios auriculares bluetooth interrupciones',
               l10n.playback,
               Icons.headphones_outlined,
               l10n.playbackSubtitle,
@@ -2732,7 +2738,7 @@ class _MusicHomeState extends State<MusicHome>
             ),
             ...settingsDestination(
               matches,
-              'preferencias permisos escaneo',
+              'preferencias permisos escaneo cache miniaturas retratos metadatos reescanear',
               l10n.library,
               Icons.library_music_outlined,
               l10n.librarySettingsSubtitle,
@@ -2751,11 +2757,13 @@ class _MusicHomeState extends State<MusicHome>
             if (audio.listeningStats case final stats?)
               ...settingsDestination(
                 matches,
-                'respaldo backup',
+                'respaldo backup listas favoritos playlists',
                 l10n.statsBackup,
                 Icons.backup_outlined,
-                l10n.statsBackupSubtitle,
-                (_, _) => [StatisticsBackupSettings(stats: stats)],
+                l10n.backupSectionSubtitle,
+                (_, _) => [
+                  StatisticsBackupSettings(stats: stats, library: library),
+                ],
               ),
           ],
         ),
@@ -2911,22 +2919,6 @@ class _MusicHomeState extends State<MusicHome>
             percent: library.interfaceScalePercent,
             onChanged: library.setInterfaceScalePercent,
           ),
-          ListTile(
-            leading: const SettingsIcon(Icons.lyrics_outlined),
-            title: Text(l10n.syncedLyrics),
-            subtitle: Text(_localizedLyricStyleLabel(l10n, library.lyricStyle)),
-            onTap: () async {
-              final selected = await showOptionSheet<String>(
-                context: context,
-                isScrollControlled: true,
-                builder: (_) => LyricPreview(
-                  initial: library.lyricStyle,
-                  animate: library.animateTabChanges,
-                ),
-              );
-              if (selected != null) await library.setLyricStyle(selected);
-            },
-          ),
           if (glassStyle)
             SettingsChoice<bool>(
               icon: Icons.gradient,
@@ -2952,18 +2944,25 @@ class _MusicHomeState extends State<MusicHome>
             },
             onChanged: library.setPlaylistGrid,
           ),
-          SwitchListTile(
-            secondary: const SettingsIcon(Icons.dark_mode_outlined),
-            title: Text(l10n.darkTheme),
-            value: library.dark,
-            onChanged: library.setDark,
+          SettingsChoice<AppThemeMode>(
+            icon: Icons.dark_mode_outlined,
+            title: l10n.themeModeTitle,
+            value: library.themeMode,
+            options: {
+              AppThemeMode.system: l10n.themeModeSystem,
+              AppThemeMode.light: l10n.themeModeLight,
+              AppThemeMode.dark: l10n.darkTheme,
+            },
+            onChanged: library.setThemeMode,
           ),
           SwitchListTile(
             secondary: const SettingsIcon(Icons.contrast_rounded),
             title: Text(l10n.amoledBlack),
             subtitle: Text(l10n.amoledBlackSubtitle),
-            value: library.dark && library.amoled,
-            onChanged: library.dark ? library.setAmoled : null,
+            value: library.themeMode != AppThemeMode.light && library.amoled,
+            onChanged: library.themeMode != AppThemeMode.light
+                ? library.setAmoled
+                : null,
           ),
           SettingsChoice<int>(
             icon: Icons.palette_outlined,
@@ -3009,6 +3008,52 @@ class _MusicHomeState extends State<MusicHome>
             subtitle: Text(l10n.fluidAnimationsSubtitle),
             value: library.animateTabChanges,
             onChanged: library.setAnimateTabChanges,
+          ),
+          SwitchListTile(
+            secondary: const SettingsIcon(Icons.vibration_rounded),
+            title: Text(l10n.hapticFeedback),
+            subtitle: Text(l10n.hapticFeedbackSubtitle),
+            value: library.hapticsEnabled,
+            onChanged: library.setHapticsEnabled,
+          ),
+        ],
+      ),
+      SettingsSection(
+        title: l10n.lyrics,
+        children: [
+          ListTile(
+            leading: const SettingsIcon(Icons.lyrics_outlined),
+            title: Text(l10n.syncedLyrics),
+            subtitle: Text(_localizedLyricStyleLabel(l10n, library.lyricStyle)),
+            onTap: () async {
+              final selected = await showOptionSheet<String>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => LyricPreview(
+                  initial: library.lyricStyle,
+                  animate: library.animateTabChanges,
+                ),
+              );
+              if (selected != null) await library.setLyricStyle(selected);
+            },
+          ),
+          SettingsChoice<String>(
+            icon: Icons.text_fields_rounded,
+            title: l10n.lyricFontSizeTitle,
+            value: library.lyricFontSize,
+            options: {
+              'compact': l10n.lyricFontSizeCompact,
+              'normal': l10n.lyricFontSizeNormal,
+              'large': l10n.lyricFontSizeLarge,
+            },
+            onChanged: library.setLyricFontSize,
+          ),
+          SwitchListTile(
+            secondary: const SettingsIcon(Icons.light_mode_outlined),
+            title: Text(l10n.keepScreenOnLyricsTitle),
+            subtitle: Text(l10n.keepScreenOnLyricsSubtitle),
+            value: library.keepScreenOnLyrics,
+            onChanged: library.setKeepScreenOnLyrics,
           ),
         ],
       ),
@@ -3131,6 +3176,19 @@ class _MusicHomeState extends State<MusicHome>
       SettingsSection(
         title: l10n.volumeSection,
         children: [
+          if (audio.supportsEqualizer)
+            ListTile(
+              leading: const SettingsIcon(Icons.equalizer),
+              title: Text(l10n.equalizer),
+              subtitle: Text(
+                audio.equalizerEnabled ? l10n.enabledLabel : l10n.disabledLabel,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                await showPlayerEqualizer(context, audio);
+                redraw(() {});
+              },
+            ),
           SettingsChoice<ReplayGainMode>(
             icon: Icons.volume_up_outlined,
             title: l10n.replayGainTitle,
@@ -3142,6 +3200,39 @@ class _MusicHomeState extends State<MusicHome>
             },
             onChanged: (mode) =>
                 redraw(() => unawaited(audio.setReplayGain(mode))),
+          ),
+          SwitchListTile(
+            secondary: const SettingsIcon(Icons.fast_forward_outlined),
+            title: Text(l10n.skipSilenceTitle),
+            subtitle: Text(l10n.skipSilenceSubtitle),
+            value: audio.skipSilence,
+            onChanged: (enabled) =>
+                redraw(() => unawaited(audio.setSkipSilence(enabled))),
+          ),
+        ],
+      ),
+      SettingsSection(
+        title: l10n.audioFocusSection,
+        children: [
+          SwitchListTile(
+            secondary: const SettingsIcon(Icons.headset_off_outlined),
+            title: Text(l10n.pauseOnDisconnectTitle),
+            subtitle: Text(l10n.pauseOnDisconnectSubtitle),
+            value: audio.pauseOnDisconnect,
+            onChanged: (enabled) =>
+                redraw(() => unawaited(audio.setPauseOnDisconnect(enabled))),
+          ),
+          SettingsChoice<AudioInterruptionMode>(
+            icon: Icons.notifications_paused_outlined,
+            title: l10n.audioInterruptionsTitle,
+            value: audio.interruptionMode,
+            options: {
+              AudioInterruptionMode.pause: l10n.audioInterruptionPause,
+              AudioInterruptionMode.duck: l10n.audioInterruptionDuck,
+              AudioInterruptionMode.ignore: l10n.audioInterruptionIgnore,
+            },
+            onChanged: (mode) =>
+                redraw(() => unawaited(audio.setInterruptionMode(mode))),
           ),
         ],
       ),
@@ -3405,6 +3496,28 @@ class _MusicHomeState extends State<MusicHome>
                 icon: const Icon(Icons.close),
               ),
             ),
+        ],
+      ),
+      SettingsSection(
+        title: l10n.cacheAndMaintenanceSection,
+        children: [
+          _LibraryCacheSection(library: library),
+          ListTile(
+            leading: const SettingsIcon(Icons.sync_rounded),
+            title: Text(l10n.rescanMetadataTitle),
+            subtitle: Text(l10n.rescanMetadataSubtitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: busy || !library.hasLibrary
+                ? null
+                : () async {
+                    await library.rescanMetadata();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.rescanMetadataDone)),
+                      );
+                    }
+                  },
+          ),
         ],
       ),
       if (Platform.isAndroid && !library.scanWholeDevice)
@@ -4055,4 +4168,99 @@ class _ArtworkState extends State<Artwork> {
       ),
     ),
   );
+}
+
+class _LibraryCacheSection extends StatefulWidget {
+  const _LibraryCacheSection({required this.library});
+
+  final LibraryController library;
+
+  @override
+  State<_LibraryCacheSection> createState() => _LibraryCacheSectionState();
+}
+
+class _LibraryCacheSectionState extends State<_LibraryCacheSection> {
+  Future<CacheUsage>? _usage;
+  bool _clearing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _usage = widget.library.measureCacheUsage();
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes >= 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    if (bytes >= 1024) {
+      return '${(bytes / 1024).round()} KB';
+    }
+    return '$bytes B';
+  }
+
+  Future<void> _confirmClear() async {
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(l10n.clearCacheConfirmTitle),
+        content: Text(l10n.clearCacheConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(l10n.clearCacheAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _clearing = true);
+    try {
+      await widget.library.clearVisualCaches();
+      if (!mounted) return;
+      setState(() => _usage = widget.library.measureCacheUsage());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.cacheClearedMessage)),
+      );
+    } finally {
+      if (mounted) setState(() => _clearing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return FutureBuilder<CacheUsage>(
+      future: _usage,
+      builder: (context, snapshot) {
+        final usage = snapshot.data;
+        return ListTile(
+          leading: const SettingsIcon(Icons.cleaning_services_outlined),
+          title: Text(
+            usage == null
+                ? l10n.storageCacheTitle
+                : '${l10n.storageCacheTitle} (${_formatBytes(usage.totalBytes)})',
+          ),
+          subtitle: Text(
+            usage == null
+                ? l10n.storageCacheCalculating
+                : l10n.storageCacheBreakdown(
+                    _formatBytes(usage.thumbnailsBytes),
+                    _formatBytes(usage.portraitsBytes),
+                    _formatBytes(usage.lyricsBytes),
+                  ),
+          ),
+          trailing: TextButton(
+            onPressed: _clearing ? null : _confirmClear,
+            child: Text(l10n.clearCacheAction),
+          ),
+        );
+      },
+    );
+  }
 }

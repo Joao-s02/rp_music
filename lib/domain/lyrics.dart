@@ -99,7 +99,7 @@ class Lyrics {
       }
     }
     lines.sort((a, b) => a.time.compareTo(b.time));
-    return Lyrics(lines, text.trim());
+    return Lyrics(lines, lines.isEmpty ? text.trim() : '');
   }
   int activeAt(Duration position) {
     var low = 0;

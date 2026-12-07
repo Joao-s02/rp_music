@@ -73,19 +73,26 @@ class LyricsController extends ChangeNotifier {
     final existing = pending[track.id];
     if (existing != null) return existing;
     final key = '${track.modifiedMs}:${track.size}';
-    if (_checked[track.id]?.key == key) return Future.value(values[track.id]);
+    final cachedCheck = _checked.remove(track.id);
+    if (cachedCheck?.key == key) {
+      _checked[track.id] = cachedCheck!;
+      final cachedValue = values.remove(track.id);
+      if (cachedValue != null) values[track.id] = cachedValue;
+      return Future.value(cachedValue);
+    }
     values.remove(track.id);
     final task = _load(track, key);
     pending[track.id] = task;
     _notify();
     return task.whenComplete(() {
       pending.remove(track.id);
-      while (values.length > 64) {
+      while (values.length > 20) {
         final first = values.keys.first;
         values.remove(first);
+        errors.remove(first);
         _checked.remove(first);
       }
-      while (_checked.length > 256) {
+      while (_checked.length > 128) {
         final first = _checked.keys.first;
         _checked.remove(first);
       }
@@ -140,7 +147,14 @@ class LyricsController extends ChangeNotifier {
     await target.writeAsString(text, flush: true);
     final origin = File('${target.path}.origin.json');
     if (await origin.exists()) await origin.delete();
+    values.remove(id);
     values[id] = value;
+    while (values.length > 20) {
+      final first = values.keys.first;
+      values.remove(first);
+      errors.remove(first);
+      _checked.remove(first);
+    }
     errors.remove(id);
     _notify();
   }
@@ -149,6 +163,10 @@ class LyricsController extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _subscription?.cancel();
+    values.clear();
+    errors.clear();
+    _checked.clear();
+    _revisions.clear();
     super.dispose();
   }
 }

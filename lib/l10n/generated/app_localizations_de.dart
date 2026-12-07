@@ -2338,4 +2338,149 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get mediaToolsOpenFailed =>
       'Editor konnte nicht geöffnet werden. Prüfe die Installation und versuche es erneut.';
+
+  @override
+  String get themeModeTitle => 'Designmodus';
+
+  @override
+  String get themeModeSystem => 'System folgen';
+
+  @override
+  String get themeModeLight => 'Helles Design';
+
+  @override
+  String get hapticFeedback => 'Haptisches Feedback';
+
+  @override
+  String get hapticFeedbackSubtitle =>
+      'Sanfte Vibration beim Ziehen der Navigationsleiste oder Tippen auf Hauptsteuerelemente.';
+
+  @override
+  String get enabledLabel => 'Aktiviert';
+
+  @override
+  String get disabledLabel => 'Deaktiviert';
+
+  @override
+  String get skipSilenceTitle => 'Stille überspringen';
+
+  @override
+  String get skipSilenceSubtitle =>
+      'Überspringt längere stille Abschnitte während der Wiedergabe.';
+
+  @override
+  String get audioFocusSection => 'Kopfhörer und Unterbrechungen';
+
+  @override
+  String get pauseOnDisconnectTitle => 'Bei Trennung pausieren';
+
+  @override
+  String get pauseOnDisconnectSubtitle =>
+      'Pausiert die Wiedergabe automatisch, wenn Kopfhörer oder Bluetooth getrennt werden.';
+
+  @override
+  String get audioInterruptionsTitle => 'Bei Audio-Unterbrechungen';
+
+  @override
+  String get audioInterruptionPause => 'Pausieren und fortsetzen';
+
+  @override
+  String get audioInterruptionDuck => 'Lautstärke senken';
+
+  @override
+  String get audioInterruptionIgnore => 'Ignorieren';
+
+  @override
+  String get lyricFontSizeTitle => 'Textgröße der Liedtexte';
+
+  @override
+  String get lyricFontSizeCompact => 'Kompakt';
+
+  @override
+  String get lyricFontSizeNormal => 'Normal';
+
+  @override
+  String get lyricFontSizeLarge => 'Groß';
+
+  @override
+  String get keepScreenOnLyricsTitle => 'Bildschirm aktiv lassen';
+
+  @override
+  String get keepScreenOnLyricsSubtitle =>
+      'Verhindert das Ausschalten des Bildschirms während der Liedtextanzeige.';
+
+  @override
+  String get cacheAndMaintenanceSection => 'Cache und Wartung';
+
+  @override
+  String get storageCacheTitle => 'Gespeicherter Cache';
+
+  @override
+  String get storageCacheCalculating => 'Größe wird berechnet…';
+
+  @override
+  String storageCacheBreakdown(
+    String thumbnails,
+    String portraits,
+    String lyrics,
+  ) {
+    return 'Vorschaubilder: $thumbnails · Porträts: $portraits · Texte: $lyrics';
+  }
+
+  @override
+  String get clearCacheAction => 'Bild-Cache leeren';
+
+  @override
+  String get clearCacheConfirmTitle => 'Bild-Cache leeren?';
+
+  @override
+  String get clearCacheConfirmBody =>
+      'Entfernt zwischengespeicherte Cover-Vorschaubilder und Künstlerporträts, um Speicherplatz freizugeben. Playlists, Favoriten, Liedtexte und Statistiken bleiben erhalten.';
+
+  @override
+  String get cacheClearedMessage => 'Bild-Cache geleert.';
+
+  @override
+  String get rescanMetadataTitle => 'Metadaten neu einlesen';
+
+  @override
+  String get rescanMetadataSubtitle =>
+      'Liest Titel, Künstler, Album und Cover deiner Bibliothek erneut ein.';
+
+  @override
+  String get rescanMetadataDone => 'Metadaten aktualisiert.';
+
+  @override
+  String get backupSectionSubtitle =>
+      'Statistiken, lokale Playlists und Favoriten';
+
+  @override
+  String get playlistsBackupSection => 'Playlists und Favoriten';
+
+  @override
+  String get exportPlaylistsTitle => 'Playlists und Favoriten exportieren';
+
+  @override
+  String get exportPlaylistsSubtitle =>
+      'Speichert deine manuellen Playlists und Favoriten in einer JSON-Datei.';
+
+  @override
+  String get restorePlaylistsTitle =>
+      'Playlists und Favoriten wiederherstellen';
+
+  @override
+  String get restorePlaylistsSubtitle =>
+      'Importiert eine frühere JSON-Sicherung und führt sie zusammen.';
+
+  @override
+  String get restorePlaylistsConfirm =>
+      'Favoriten werden hinzugefügt und manuelle Playlists aus der Datei aktualisiert. Deine übrigen lokalen Playlists bleiben erhalten.';
+
+  @override
+  String get playlistsBackupSaved => 'Playlist-Sicherung gespeichert.';
+
+  @override
+  String playlistsBackupRestored(int playlists, int favorites) {
+    return '$playlists Playlists und $favorites Favoriten wiederhergestellt.';
+  }
 }
