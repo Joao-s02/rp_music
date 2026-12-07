@@ -184,8 +184,159 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                 : MediaQuery.sizeOf(context).height - 160;
             final landscape = box.maxWidth >= 560 && height < 520;
             final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
-            final dense = height < 440 || height < 560 && textScale > 1.3;
+            final dense = height < 480 || (height < 600 && textScale > 1.25);
+            final veryDense =
+                height < 400 || (height < 540 && textScale >= 1.55);
+            final reduced =
+                !library.animateTabChanges ||
+                MediaQuery.disableAnimationsOf(context);
+            final dark = theme.brightness == Brightness.dark;
             final glass = theme.extension<MusicAppearance>()?.isGlass == true;
+            final amoled = dark && library.amoled && !glass;
+            final glassInk = playerGlassInk(context);
+            final primaryInk = glassInk ?? colors.onSurface;
+            final mutedInk =
+                glassInk?.withValues(alpha: 0.72) ?? colors.onSurfaceVariant;
+
+            final albumName = (item?.album ?? track?.album ?? '').trim();
+            final hasAlbum =
+                albumName.isNotEmpty &&
+                albumName != 'Sin álbum' &&
+                albumName != l10n.nowPlayingTitle;
+            final canOpenAlbum =
+                hasAlbum && track != null && widget.onOpenAlbum != null;
+            final showAlbumSubtitle =
+                !dense && !landscape && hasAlbum && textScale <= 1.35;
+
+            final headerRow = ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: veryDense ? 32 : (dense || landscape ? 40 : 48),
+              ),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: l10n.minimizePlayerLabel,
+                    padding: EdgeInsets.zero,
+                    constraints: BoxConstraints(
+                      minWidth: veryDense ? 32 : (dense || landscape ? 40 : 44),
+                      minHeight: veryDense
+                          ? 32
+                          : (dense || landscape ? 40 : 44),
+                    ),
+                    style: veryDense
+                        ? IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          )
+                        : null,
+                    icon: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: veryDense ? 24 : (dense || landscape ? 26 : 28),
+                      color: primaryInk,
+                    ),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: showAlbumSubtitle
+                          ? Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Text(
+                                  l10n.nowPlayingTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: mutedInk.withValues(alpha: 0.85),
+                                    letterSpacing: 0.4,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                if (canOpenAlbum)
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () {
+                                      widget.onOpenAlbum!(track);
+                                      Navigator.of(context).maybePop();
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 1,
+                                      ),
+                                      child: Text(
+                                        albumName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelMedium
+                                            ?.copyWith(
+                                              color: primaryInk,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Text(
+                                    albumName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: primaryInk,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                              ],
+                            )
+                          : Text(
+                              l10n.nowPlayingTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: mutedInk.withValues(alpha: 0.9),
+                                letterSpacing: 0.35,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                    ),
+                  ),
+                  PlayerOptions(
+                    audio: audio,
+                    library: library,
+                    onOpenAlbum: widget.onOpenAlbum,
+                    compact: veryDense,
+                  ),
+                ],
+              ),
+            );
+
+            final showHandle =
+                !dense &&
+                !landscape &&
+                defaultTargetPlatform == TargetPlatform.android;
+            final header = showHandle
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(height: 2),
+                      Container(
+                        width: 34,
+                        height: 3.5,
+                        decoration: BoxDecoration(
+                          color: mutedInk.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      headerRow,
+                    ],
+                  )
+                : headerRow;
+
+            final artistText = (item?.artist ?? track?.artist ?? '').trim();
+            final isFavorite = library.favorites.contains(item?.id);
             final metadata = SongTransition(
               trackId: item?.id,
               enabled: library.animateTabChanges,
@@ -202,168 +353,306 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                           textAlign: TextAlign.left,
                           text: item?.title ?? l10n.chooseSongPrompt,
                           style: theme.textTheme.headlineSmall?.copyWith(
-                            fontSize: dense ? 20 : 24,
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: veryDense ? 16 : (dense ? 19 : 23),
                             fontWeight: FontWeight.w800,
+                            letterSpacing: -0.45,
+                            height: 1.18,
+                            color: primaryInk,
                           ),
                         ),
-                        if (!dense)
+                        if (!veryDense) ...[
+                          SizedBox(height: dense ? 2 : 3),
                           Text(
-                            [item?.artist, item?.album]
-                                .whereType<String>()
-                                .where((t) => t.isNotEmpty)
-                                .join(' · '),
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: colors.onSurfaceVariant,
+                            artistText.isNotEmpty
+                                ? artistText
+                                : l10n.unknownArtist,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontSize: dense ? 13 : 15,
+                              fontWeight: FontWeight.w500,
+                              color: mutedInk,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
+                        ],
                       ],
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      PlayerOptions(
-                        audio: audio,
-                        library: library,
-                        onOpenAlbum: widget.onOpenAlbum,
-                        compact: true,
+                  const SizedBox(width: 8),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isFavorite
+                          ? (glass
+                                ? primaryInk.withValues(alpha: 0.14)
+                                : colors.primary.withValues(alpha: 0.14))
+                          : Colors.transparent,
+                    ),
+                    child: IconButton(
+                      tooltip: l10n.favorite,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
                       ),
-                      IconButton(
-                        tooltip: l10n.favorite,
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 36,
-                        ),
-                        onPressed: item == null || !local
-                            ? null
-                            : () => toggleFavoriteWithUndo(
-                                context,
-                                library,
-                                item.id,
-                              ),
-                        icon: ThemeFavoriteIcon(
-                          selected: library.favorites.contains(item?.id),
-                        ),
-                        color: colors.primary,
-                      ),
-                    ],
+                      onPressed: item == null || !local
+                          ? null
+                          : () => toggleFavoriteWithUndo(
+                              context,
+                              library,
+                              item.id,
+                            ),
+                      icon: ThemeFavoriteIcon(selected: isFavorite),
+                      color: isFavorite
+                          ? (glass ? primaryInk : colors.primary)
+                          : mutedInk,
+                    ),
                   ),
                 ],
               ),
             );
+
+            final coverRadius = glass ? 24.0 : 22.0;
             final artwork = TrackSwipe(
               audio: audio,
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    clipBehavior: Clip.antiAlias,
-                    child: SongTransition(
-                      trackId: item?.id,
-                      enabled: library.animateTabChanges,
-                      child: Artwork(
-                        id: item?.id,
-                        library: library,
-                        size: double.infinity,
+              child: StreamBuilder<bool>(
+                stream: audio.playerStateStream
+                    .map((s) => s.playing)
+                    .distinct(),
+                initialData: audio.player.playing,
+                builder: (context, state) {
+                  final playing = state.data ?? audio.player.playing;
+                  return Center(
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: AnimatedScale(
+                        scale: (playing || reduced) ? 1.0 : 0.94,
+                        duration: reduced
+                            ? Duration.zero
+                            : const Duration(milliseconds: 340),
+                        curve: Curves.easeOutCubic,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(coverRadius),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: dark ? 0.38 : 0.15,
+                                ),
+                                blurRadius: 26,
+                                offset: const Offset(0, 12),
+                              ),
+                              if (!amoled && !glass)
+                                BoxShadow(
+                                  color: colors.primary.withValues(
+                                    alpha: dark ? 0.12 : 0.06,
+                                  ),
+                                  blurRadius: 34,
+                                  spreadRadius: -6,
+                                  offset: const Offset(0, 10),
+                                ),
+                            ],
+                          ),
+                          child: DecoratedBox(
+                            position: DecorationPosition.foreground,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(coverRadius),
+                              border: Border.all(
+                                color: (dark ? Colors.white : Colors.black)
+                                    .withValues(
+                                      alpha: glass
+                                          ? (dark ? 0.18 : 0.12)
+                                          : (dark ? 0.08 : 0.07),
+                                    ),
+                                width: 0.9,
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(coverRadius),
+                              clipBehavior: Clip.antiAlias,
+                              child: SongTransition(
+                                trackId: item?.id,
+                                enabled: library.animateTabChanges,
+                                child: Artwork(
+                                  id: item?.id,
+                                  library: library,
+                                  size: double.infinity,
+                                  cornerRadius: coverRadius,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             );
+
+            final playSize = veryDense
+                ? 46.0
+                : (dense ? 58.0 : 66.0);
             final controls = StreamBuilder(
               stream: audio.playerStateStream,
               initialData: audio.player.playerState,
               builder: (context, state) {
                 final playing = state.data?.playing ?? audio.player.playing;
+                final toggleInactive = mutedInk.withValues(alpha: 0.72);
+                final toggleActive = glass ? primaryInk : colors.primary;
+                final repeatActive =
+                    audio.repeatMode != AudioServiceRepeatMode.none;
                 return Padding(
-                  padding: EdgeInsets.symmetric(vertical: dense ? 0 : 6),
+                  padding: EdgeInsets.symmetric(vertical: dense ? 0 : 2),
                   child: Row(
                     children: [
                       Expanded(
-                        child: IconButton(
+                        child: _ToggleControl(
                           tooltip: l10n.shuffle,
-                          isSelected: audio.shuffle,
+                          selected: audio.shuffle,
+                          activeColor: toggleActive,
+                          inactiveColor: toggleInactive,
+                          iconSize: veryDense ? 18 : (dense ? 20 : 22),
+                          dense: dense,
+                          veryDense: veryDense,
+                          reduced: reduced,
+                          icon: const ThemeIcon('shuffle', Icons.shuffle),
                           onPressed: () {
                             setState(() => audio.shuffle = !audio.shuffle);
                             audio.saveSession();
                           },
-                          icon: const ThemeIcon('shuffle', Icons.shuffle),
-                          color: audio.shuffle ? colors.primary : null,
                         ),
                       ),
                       Expanded(
                         child: IconButton(
                           tooltip: l10n.previous,
+                          padding: veryDense ? EdgeInsets.zero : null,
+                          constraints: veryDense
+                              ? const BoxConstraints(
+                                  minWidth: 36,
+                                  minHeight: 34,
+                                )
+                              : null,
                           onPressed: item == null ? null : audio.skipToPrevious,
                           icon: const ThemeIcon(
                             'previous',
                             Icons.skip_previous_rounded,
                           ),
-                          iconSize: 32,
+                          color: primaryInk,
+                          iconSize: veryDense ? 28 : (dense ? 30 : 34),
                         ),
                       ),
-                      Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: glass
-                                  ? Colors.transparent
-                                  : colors.primary.withValues(alpha: .14),
-                              blurRadius: 28,
-                              spreadRadius: 3,
+                      glass
+                          ? DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: primaryInk.withValues(
+                                  alpha: dark ? 0.14 : 0.08,
+                                ),
+                                border: Border.all(
+                                  color: primaryInk.withValues(
+                                    alpha: dark ? 0.24 : 0.14,
+                                  ),
+                                  width: 0.9,
+                                ),
+                              ),
+                              child: IconButton(
+                                tooltip: playing ? l10n.pause : l10n.play,
+                                style: IconButton.styleFrom(
+                                  foregroundColor: primaryInk,
+                                  fixedSize: Size.square(playSize),
+                                  padding: EdgeInsets.zero,
+                                  alignment: Alignment.center,
+                                  iconSize: veryDense
+                                      ? 30
+                                      : (dense ? 34 : 40),
+                                ),
+                                onPressed: () =>
+                                    playing ? audio.pause() : audio.play(),
+                                icon: ThemeIcon(
+                                  playing ? 'pause' : 'play',
+                                  playing
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                ),
+                              ),
+                            )
+                          : Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: colors.primary.withValues(
+                                      alpha: amoled ? 0.18 : 0.24,
+                                    ),
+                                    blurRadius: 24,
+                                    spreadRadius: 1,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ],
+                              ),
+                              child: IconButton.filled(
+                                tooltip: playing ? l10n.pause : l10n.play,
+                                style: IconButton.styleFrom(
+                                  backgroundColor: colors.primary,
+                                  foregroundColor: colors.onPrimary,
+                                  fixedSize: Size.square(playSize),
+                                  padding: EdgeInsets.zero,
+                                  alignment: Alignment.center,
+                                  iconSize: veryDense
+                                      ? 28
+                                      : (dense ? 32 : 36),
+                                ),
+                                onPressed: () =>
+                                    playing ? audio.pause() : audio.play(),
+                                icon: ThemeIcon(
+                                  playing ? 'pause' : 'play',
+                                  playing
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                ),
+                              ),
                             ),
-                          ],
-                        ),
-                        child: IconButton.filled(
-                          tooltip: playing ? l10n.pause : l10n.play,
-                          style: IconButton.styleFrom(
-                            backgroundColor: glass ? Colors.transparent : null,
-                            foregroundColor: glass ? colors.onSurface : null,
-                            fixedSize: Size.square(dense ? 56 : 64),
-                            padding: EdgeInsets.zero,
-                            alignment: Alignment.center,
-                            iconSize: glass
-                                ? (dense ? 48 : 56)
-                                : (dense ? 32 : 36),
-                          ),
-                          onPressed: () =>
-                              playing ? audio.pause() : audio.play(),
-                          icon: ThemeIcon(
-                            playing ? 'pause' : 'play',
-                            playing
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                          ),
-                        ),
-                      ),
                       Expanded(
                         child: IconButton(
                           tooltip: l10n.next,
+                          padding: veryDense ? EdgeInsets.zero : null,
+                          constraints: veryDense
+                              ? const BoxConstraints(
+                                  minWidth: 36,
+                                  minHeight: 34,
+                                )
+                              : null,
                           onPressed: item == null ? null : audio.skipToNext,
                           icon: const ThemeIcon(
                             'next',
                             Icons.skip_next_rounded,
                           ),
-                          iconSize: 32,
+                          color: primaryInk,
+                          iconSize: veryDense ? 28 : (dense ? 30 : 34),
                         ),
                       ),
                       Expanded(
-                        child: IconButton(
+                        child: _ToggleControl(
                           tooltip: switch (audio.repeatMode) {
                             AudioServiceRepeatMode.none => l10n.repeatOff,
                             AudioServiceRepeatMode.one => l10n.repeatOne,
                             _ => l10n.repeatAll,
                           },
-                          isSelected:
-                              audio.repeatMode != AudioServiceRepeatMode.none,
+                          selected: repeatActive,
+                          activeColor: toggleActive,
+                          inactiveColor: toggleInactive,
+                          iconSize: veryDense ? 18 : (dense ? 20 : 22),
+                          dense: dense,
+                          veryDense: veryDense,
+                          reduced: reduced,
+                          icon: ThemeIcon(
+                            'repeat',
+                            audio.repeat
+                                ? Icons.repeat_one_rounded
+                                : Icons.repeat_rounded,
+                          ),
                           onPressed: () => setState(() {
                             audio.setRepeatMode(switch (audio.repeatMode) {
                               AudioServiceRepeatMode.none =>
@@ -373,15 +662,6 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                               _ => AudioServiceRepeatMode.none,
                             });
                           }),
-                          icon: ThemeIcon(
-                            'repeat',
-                            audio.repeat
-                                ? Icons.repeat_one_rounded
-                                : Icons.repeat_rounded,
-                          ),
-                          color: audio.repeatMode == AudioServiceRepeatMode.none
-                              ? null
-                              : colors.primary,
                         ),
                       ),
                     ],
@@ -390,52 +670,97 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
               },
             );
 
-            final actionColor =
-                playerGlassInk(context) ?? colors.onSurfaceVariant;
-            final actions = Row(
-              children: [
-                _PlayerAction(
-                  dense: dense,
-                  tooltip: l10n.lyrics,
-                  icon: ThemeIcon(
-                    'lyrics',
-                    Icons.lyrics_outlined,
-                    size: 22,
-                    color: actionColor,
-                  ),
-                  onPressed: item == null
-                      ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => LyricsView(
-                              motion: library.lyricStyle,
-                              audio: audio,
-                              controller: library.lyrics,
-                              loadCover: library.thumbnailFor,
-                              animate: library.animateTabChanges,
+            final actionColor = glass
+                ? primaryInk.withValues(alpha: 0.86)
+                : colors.onSurfaceVariant;
+            final externalOutput = const {
+              'bluetooth',
+              'headphones',
+              'tv',
+            }.contains(data['icon']);
+            final outputColor = externalOutput
+                ? (glass ? primaryInk : colors.primary)
+                : actionColor;
+            final actions = DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(glass ? 26 : 24),
+                color: glass
+                    ? primaryInk.withValues(alpha: dark ? 0.09 : 0.05)
+                    : (amoled
+                          ? colors.surfaceContainerLow
+                          : colors.surfaceContainerHigh.withValues(
+                              alpha: dark ? 0.52 : 0.65,
+                            )),
+                border: Border.all(
+                  color: glass
+                      ? primaryInk.withValues(alpha: dark ? 0.18 : 0.12)
+                      : colors.outlineVariant.withValues(
+                          alpha: dark ? 0.28 : 0.32,
+                        ),
+                  width: 0.8,
+                ),
+              ),
+              child: Row(
+                children: [
+                  _PlayerAction(
+                    dense: dense,
+                    veryDense: veryDense,
+                    tooltip: l10n.lyrics,
+                    icon: ThemeIcon(
+                      'lyrics',
+                      Icons.lyrics_outlined,
+                      size: veryDense ? 20 : 22,
+                      color: actionColor,
+                    ),
+                    onPressed: item == null
+                        ? null
+                        : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => LyricsView(
+                                motion: library.lyricStyle,
+                                audio: audio,
+                                controller: library.lyrics,
+                                loadCover: library.thumbnailFor,
+                                animate: library.animateTabChanges,
+                              ),
                             ),
                           ),
-                        ),
-                ),
-                _PlayerAction(
-                  dense: dense,
-                  tooltip: l10n.queue,
-                  icon: ThemeIcon(
-                    'queue',
-                    Icons.queue_music,
-                    size: 22,
-                    color: playerGlassInk(context) ?? colors.primary,
                   ),
-                  onPressed: queue,
-                ),
-                _PlayerAction(
-                  dense: dense,
-                  tooltip: l10n.audioOutput,
-                  icon: Icon(icon, size: 22, color: actionColor),
-                  onPressed: () => showAudioOutput(name),
-                ),
-              ],
+                  _PlayerAction(
+                    dense: dense,
+                    veryDense: veryDense,
+                    tooltip: l10n.queue,
+                    icon: ThemeIcon(
+                      'queue',
+                      Icons.queue_music,
+                      size: veryDense ? 20 : 22,
+                      color: actionColor,
+                    ),
+                    onPressed: queue,
+                  ),
+                  _PlayerAction(
+                    dense: dense,
+                    veryDense: veryDense,
+                    tooltip: l10n.audioOutput,
+                    activeDot: externalOutput,
+                    dotColor: outputColor,
+                    icon: Icon(
+                      icon,
+                      size: veryDense ? 20 : 22,
+                      color: outputColor,
+                    ),
+                    onPressed: () => showAudioOutput(name),
+                  ),
+                ],
+              ),
             );
+
+            final timeStyle = theme.textTheme.labelMedium?.copyWith(
+              color: mutedInk,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            );
+            final sliderAccent = glass ? primaryInk : colors.primary;
             final timeline = StreamBuilder(
               stream: audio.positionStream,
               initialData: audio.player.position,
@@ -454,40 +779,57 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                   );
                   return Column(
                     children: [
-                      Slider(
-                        padding: EdgeInsets.zero,
-                        value: current.toDouble(),
-                        max: total > 0 ? total.toDouble() : 1,
-                        semanticFormatterCallback: (value) =>
-                            time(value.round()),
-                        onChanged: total <= 0
-                            ? null
-                            : (value) => audio.seek(
-                                Duration(milliseconds: value.round()),
-                              ),
+                      SliderTheme(
+                        data: theme.sliderTheme.copyWith(
+                          trackHeight: 4,
+                          activeTrackColor: sliderAccent,
+                          inactiveTrackColor: primaryInk.withValues(
+                            alpha: dark ? 0.16 : 0.13,
+                          ),
+                          thumbColor: sliderAccent,
+                          overlayColor: sliderAccent.withValues(alpha: 0.16),
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 6,
+                            pressedElevation: 4,
+                          ),
+                          overlayShape: RoundSliderOverlayShape(
+                            overlayRadius: veryDense ? 10 : 14,
+                          ),
+                          trackShape: const RoundedRectSliderTrackShape(),
+                        ),
+                        child: Slider(
+                          padding: EdgeInsets.zero,
+                          value: current.toDouble(),
+                          max: total > 0 ? total.toDouble() : 1,
+                          semanticFormatterCallback: (value) =>
+                              time(value.round()),
+                          onChanged: total <= 0
+                              ? null
+                              : (value) => audio.seek(
+                                  Duration(milliseconds: value.round()),
+                                ),
+                        ),
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: veryDense ? 2 : 6),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            time(current),
-                            style: theme.textTheme.labelMedium,
-                          ),
+                          Text(time(current), style: timeStyle),
                           Expanded(
-                            child: Text(
-                              track?.format ?? l10n.audioFormatFallback,
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color:
-                                    playerGlassInk(context) ??
-                                    colors.onSurfaceVariant,
+                            child: Center(
+                              child: _FormatChip(
+                                label:
+                                    track?.format ?? l10n.audioFormatFallback,
+                                glass: glass,
+                                amoled: amoled,
+                                dark: dark,
+                                dense: veryDense,
+                                primaryInk: primaryInk,
+                                colors: colors,
                               ),
                             ),
                           ),
-                          Text(time(total), style: theme.textTheme.labelMedium),
+                          Text(time(total), style: timeStyle),
                         ],
                       ),
                     ],
@@ -497,19 +839,28 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
             );
 
             final panel = landscape
-                ? Row(
+                ? Column(
                     children: [
-                      Expanded(flex: 4, child: artwork),
-                      const SizedBox(width: 24),
+                      header,
+                      SizedBox(height: veryDense ? 0 : 4),
                       Expanded(
-                        flex: 6,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        child: Row(
                           children: [
-                            metadata,
-                            timeline,
-                            controls,
-                            actions,
+                            Expanded(flex: 4, child: artwork),
+                            const SizedBox(width: 24),
+                            Expanded(
+                              flex: 6,
+                              child: Column(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceEvenly,
+                                children: [
+                                  metadata,
+                                  timeline,
+                                  controls,
+                                  actions,
+                                ],
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -518,15 +869,29 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (widget.artworkFirst) Expanded(child: artwork),
-                      const SizedBox(height: 8),
+                      header,
+                      SizedBox(height: dense ? 4 : 8),
+                      if (widget.artworkFirst)
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: dense ? 4 : 6,
+                              vertical: dense ? 2 : 6,
+                            ),
+                            child: artwork,
+                          ),
+                        ),
+                      SizedBox(height: dense ? 8 : 18),
                       metadata,
-                      const SizedBox(height: 4),
+                      SizedBox(height: dense ? 6 : 14),
                       timeline,
                       if (!widget.artworkFirst) Expanded(child: artwork),
+                      SizedBox(height: dense ? 4 : 10),
                       controls,
+                      SizedBox(height: dense ? 6 : 14),
                       actions,
-                      if (!dense) SizedBox(height: height * (glass ? .035 : .02)),
+                      if (!dense)
+                        SizedBox(height: (height * 0.015).clamp(4.0, 14.0)),
                     ],
                   );
             return GestureDetector(
@@ -550,27 +915,173 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
   );
 }
 
+class _FormatChip extends StatelessWidget {
+  const _FormatChip({
+    required this.label,
+    required this.glass,
+    required this.amoled,
+    required this.dark,
+    this.dense = false,
+    required this.primaryInk,
+    required this.colors,
+  });
+
+  final String label;
+  final bool glass;
+  final bool amoled;
+  final bool dark;
+  final bool dense;
+  final Color primaryInk;
+  final ColorScheme colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final background = glass
+        ? primaryInk.withValues(alpha: 0.08)
+        : (amoled
+              ? colors.surfaceContainerHigh
+              : colors.secondary.withValues(alpha: dark ? 0.14 : 0.10));
+    final border = glass
+        ? primaryInk.withValues(alpha: 0.16)
+        : (amoled
+              ? colors.outlineVariant.withValues(alpha: 0.45)
+              : colors.secondary.withValues(alpha: dark ? 0.30 : 0.24));
+    final textColor = glass
+        ? primaryInk.withValues(alpha: 0.88)
+        : (amoled
+              ? colors.onSurfaceVariant
+              : (dark ? colors.secondary : colors.primary));
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        color: background,
+        border: Border.all(color: border, width: 0.8),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: dense ? 8 : 10,
+          vertical: dense ? 1 : 2.5,
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.8,
+            color: textColor,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ToggleControl extends StatelessWidget {
+  const _ToggleControl({
+    required this.tooltip,
+    required this.selected,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.iconSize,
+    required this.dense,
+    this.veryDense = false,
+    required this.reduced,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final bool selected;
+  final Color activeColor;
+  final Color inactiveColor;
+  final double iconSize;
+  final bool dense;
+  final bool veryDense;
+  final bool reduced;
+  final Widget icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      IconButton(
+        tooltip: tooltip,
+        isSelected: selected,
+        visualDensity: dense ? VisualDensity.compact : VisualDensity.standard,
+        padding: EdgeInsets.zero,
+        constraints: BoxConstraints(
+          minWidth: veryDense ? 36 : 40,
+          minHeight: veryDense ? 30 : (dense ? 34 : 40),
+        ),
+        iconSize: iconSize,
+        color: selected ? activeColor : inactiveColor,
+        onPressed: onPressed,
+        icon: icon,
+      ),
+      AnimatedOpacity(
+        opacity: selected ? 1 : 0,
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
+        child: Container(
+          width: 4,
+          height: 4,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: activeColor,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
 class _PlayerAction extends StatelessWidget {
   const _PlayerAction({
     required this.icon,
     required this.tooltip,
     required this.onPressed,
     required this.dense,
+    this.veryDense = false,
+    this.activeDot = false,
+    this.dotColor,
   });
   final Widget icon;
   final String tooltip;
   final VoidCallback? onPressed;
   final bool dense;
+  final bool veryDense;
+  final bool activeDot;
+  final Color? dotColor;
   @override
   Widget build(BuildContext context) => Expanded(
     child: Tooltip(
       message: tooltip,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         child: SizedBox(
-          height: dense ? 40 : 48,
-          child: Center(child: icon),
+          height: veryDense ? 34 : (dense ? 40 : 48),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                icon,
+                if (activeDot) ...[
+                  const SizedBox(height: 2),
+                  Container(
+                    width: 4,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: dotColor ?? Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     ),
@@ -622,22 +1133,24 @@ class PlayerOptions extends StatelessWidget {
       tooltip: l10n.playerOptionsTooltip,
       visualDensity: compact ? VisualDensity.compact : null,
       padding: compact ? EdgeInsets.zero : null,
+      iconSize: compact ? 18 : 22,
       constraints: compact
           ? const BoxConstraints(minWidth: 36, minHeight: 28)
-          : null,
+          : const BoxConstraints(minWidth: 44, minHeight: 44),
       style: compact
           ? IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             )
           : null,
-      iconSize: compact ? 18 : null,
       icon: ThemeIcon(
         'more',
         Icons.more_vert,
-        size: compact ? 18 : null,
+        size: compact ? 18 : 22,
         color:
             playerGlassInk(context) ??
-            (compact ? Theme.of(context).colorScheme.onSurfaceVariant : null),
+            (compact
+                ? Theme.of(context).colorScheme.onSurfaceVariant
+                : Theme.of(context).colorScheme.onSurface),
       ),
       onPressed: () async {
         final item = audio.mediaItem.value;

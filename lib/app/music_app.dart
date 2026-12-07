@@ -3526,6 +3526,10 @@ class _PlayerPanelState extends State<PlayerPanel> {
             .invokeMethod<void>('playerImmersive', true);
       }
       if (!mounted) return;
+      final appearance = Theme.of(context).extension<MusicAppearance>();
+      final glass = appearance?.isGlass == true;
+      final hasCustomBg = appearance?.images.containsKey('background') == true;
+      final useAmbientBackdrop = glass || (!library.amoled && !hasCustomBg);
       Widget buildPlayer(BuildContext context) => _DragPlayer(
         child: PlayerKeyboard(
           audio: audio,
@@ -3540,32 +3544,12 @@ class _PlayerPanelState extends State<PlayerPanel> {
             child: ThemeBackdrop(
               opaque: true,
               child: Scaffold(
-                backgroundColor:
-                    Theme.of(context).extension<MusicAppearance>()?.isGlass ==
-                        true
-                    ? Colors.transparent
-                    : null,
-                appBar: AppBar(
-                  automaticallyImplyLeading: false,
-                  backgroundColor:
-                      Theme.of(context).extension<MusicAppearance>()?.isGlass ==
-                          true
-                      ? Colors.transparent
-                      : null,
-                  centerTitle: Platform.isAndroid ? true : null,
-                  title: Platform.isAndroid
-                      ? _PlayerHandle()
-                      : Text(
-                          context.l10n.nowPlayingTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                ),
+                backgroundColor: useAmbientBackdrop ? Colors.transparent : null,
                 body: SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
+                      horizontal: 20,
+                      vertical: 4,
                     ),
                     child: Center(
                       child: ConstrainedBox(
@@ -3806,32 +3790,6 @@ class _DragPlayerState extends State<_DragPlayer> {
   }
 }
 
-class _PlayerHandle extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: context.l10n.minimizePlayerLabel,
-    child: GestureDetector(
-      onTap: () => Navigator.pop(context),
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        height: 48,
-        width: 180,
-        child: Center(
-          child: Container(
-            width: 42,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 class _PlayerBackdrop extends StatelessWidget {
   const _PlayerBackdrop({
     required this.audio,
@@ -3844,8 +3802,92 @@ class _PlayerBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (theme.extension<MusicAppearance>()?.isGlass != true) return child;
+    final appearance = theme.extension<MusicAppearance>();
     final dark = theme.brightness == Brightness.dark;
+    if (appearance?.isGlass != true) {
+      final hasCustomBg = appearance?.images.containsKey('background') == true;
+      if ((library.amoled && dark) || hasCustomBg) return child;
+      final colors = theme.colorScheme;
+      final reduced =
+          !library.animateTabChanges || MediaQuery.disableAnimationsOf(context);
+      final duration = reduced
+          ? Duration.zero
+          : const Duration(milliseconds: 500);
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: colors.surface),
+          ExcludeSemantics(
+            child: StreamBuilder(
+              stream: audio.mediaItem.map((item) => item?.id).distinct(),
+              initialData: audio.mediaItem.value?.id,
+              builder: (_, current) => FutureBuilder<List<Color>>(
+                future: current.data == null
+                    ? null
+                    : library.coverPalette(current.data!),
+                builder: (_, result) {
+                  final tones = result.data ?? const <Color>[];
+                  final primaryHalo = tones.firstOrNull ?? colors.primary;
+                  final secondaryHalo = tones.length > 1
+                      ? tones[1]
+                      : colors.secondary;
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      AnimatedContainer(
+                        duration: duration,
+                        curve: Curves.easeOutCubic,
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: const Alignment(0, -0.58),
+                            radius: 1.05,
+                            colors: [
+                              primaryHalo.withValues(alpha: dark ? 0.22 : 0.11),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                      AnimatedContainer(
+                        duration: duration,
+                        curve: Curves.easeOutCubic,
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: const Alignment(0.75, 0.72),
+                            radius: 0.95,
+                            colors: [
+                              secondaryHalo.withValues(
+                                alpha: dark ? 0.12 : 0.06,
+                              ),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    colors.surface.withValues(alpha: dark ? 0.08 : 0.05),
+                    colors.surface.withValues(alpha: dark ? 0.82 : 0.70),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          child,
+        ],
+      );
+    }
     return Stack(
       fit: StackFit.expand,
       children: [

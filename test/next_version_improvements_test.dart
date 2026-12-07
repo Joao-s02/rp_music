@@ -30,7 +30,7 @@ void _mockOutputRoute(WidgetTester tester) {
 
 void main() {
   testWidgets(
-    'Original theme player matches Liquid Glass layout, icon-only bottom buttons, no back button, compact menu above favorite',
+    'Expanded player uses editorial header, icon-only bottom dock, and favorite aligned with title',
     (tester) async {
       _mockOutputRoute(tester);
       tester.view.devicePixelRatio = 1;
@@ -70,16 +70,28 @@ void main() {
       expect(find.text('Cola'), findsNothing);
       expect(find.text('Volumen'), findsNothing);
 
-      // 3-dots options button sits compactly directly above Favorite.
+      // Header shows minimize on left, context + album in center, options on right.
+      final minimize = find.byTooltip('Minimizar reproductor');
       final options = find.byTooltip('Opciones del reproductor');
       final favorite = find.byTooltip('Favorito');
+      final title = find.descendant(
+        of: find.byType(ExpandedPlayer),
+        matching: find.text('Nocturne'),
+      );
+      expect(minimize, findsOneWidget);
       expect(options, findsOneWidget);
       expect(favorite, findsOneWidget);
-      expect(tester.getSize(options).height, lessThanOrEqualTo(40));
+      expect(find.text('Ahora suena'), findsOneWidget);
+      expect(find.text('Moonlight'), findsOneWidget);
+
+      final minimizeCenter = tester.getCenter(minimize);
       final optionsCenter = tester.getCenter(options);
       final favoriteCenter = tester.getCenter(favorite);
-      expect(optionsCenter.dy, lessThan(favoriteCenter.dy));
-      expect((optionsCenter.dx - favoriteCenter.dx).abs(), lessThan(8));
+      final titleCenter = tester.getCenter(title);
+      expect(optionsCenter.dx, greaterThan(minimizeCenter.dx));
+      expect((optionsCenter.dy - minimizeCenter.dy).abs(), lessThan(12));
+      expect(optionsCenter.dy, lessThan(titleCenter.dy));
+      expect((favoriteCenter.dy - titleCenter.dy).abs(), lessThan(28));
 
       // Options menu includes Volume and Go to Album.
       await tester.tap(options);
